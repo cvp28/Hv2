@@ -16,6 +16,7 @@ public class PagedScrollableDataEntry : Widget
 	public Color24 SelectedForeground = new(255, 238, 140);
 	public Color24 SelectedBackground = Color24.Black;
 
+	public bool ShowPageHeader { get; set; } = true;
 	public bool AdvanceOnEnter { get; set; } = true;
 	public bool PaddingEnabled { get; set; } = true;
 	public int PaddingAmount { get; set; } = 2;
@@ -42,7 +43,7 @@ public class PagedScrollableDataEntry : Widget
 		this.Y = Y;
 		this.Height = Height;
 
-		Pages = [ new PageContainer() { PageID = "Main", PageName = "Main", AttachedInstance = this } ];
+		Pages = [];
 		CurrentPageIndex = 0;
 	}
 
@@ -70,11 +71,12 @@ public class PagedScrollableDataEntry : Widget
 
 	public override void Draw(Renderer r)
 	{
-		r.WriteAt(X + 1, Y, $"{CurrentPage.PageName} ← {CurrentPageIndex + 1}/{Pages.Count} →");
+		if (ShowPageHeader)
+			r.WriteAt(X + 1, Y, $"{CurrentPage.PageName} ← Shift+Tab {CurrentPageIndex + 1}/{Pages.Count} Tab →");
 
 		using var vf = CurrentPage.VisibleFields.ToPooledList();
 
-		int CurrentYOff = 1;
+		int CurrentYOff = ShowPageHeader ? 1 : 0;
 		int DrawCount = vf.Count > Height ? Height : vf.Count;
 
 		CurrentPage.ScrollY = Math.Clamp(CurrentPage.ScrollY, 0, CurrentPage.ScrollYMax);
@@ -238,10 +240,10 @@ public class PagedScrollableDataEntry : Widget
 
 		// Fancy ass unicode arrows ↑ ↓
 		if (!AtTop)
-			r.WriteAt(X, Y + 1, "↑");
+			r.WriteAt(X, Y + (ShowPageHeader ? 1 : 0), "↑");
 
 		if (!AtBottom)
-			r.WriteAt(X, Y + 1 + Height - 1, "↓");
+			r.WriteAt(X, Y + (ShowPageHeader ? 1 : 0) + Height - 1, "↓");
 	}
 
 	public override void OnInput(ConsoleKeyInfo cki)
@@ -256,8 +258,13 @@ public class PagedScrollableDataEntry : Widget
 				CurrentPage.Next();
 				break;
 
-			case ConsoleKey.RightArrow:
-				
+			case ConsoleKey.Tab:
+
+				if (cki.Modifiers.HasFlag(ConsoleModifiers.Shift))
+					PreviousPage();
+				else
+					NextPage();
+
 				break;
 
 			case ConsoleKey.Enter:
@@ -277,6 +284,35 @@ public class PagedScrollableDataEntry : Widget
 
 						break;
 
+					case SearchableMenuField smf:
+					{
+						if (!smf.IsSearching)
+						{
+							smf.smMenu.Visible = true;
+							smf.IsSearching = true;
+						}
+						else
+						{
+							smf.SelectedOption = smf.smMenu[smf.smMenu.SelectedOption].Text;
+							smf.TryOnUpdate();
+							smf.smMenu.Visible = false;
+							smf.IsSearching = false;
+						}
+						goto skip;
+					}
+
+					case BooleanCheckboxField bcf:
+						if (!AdvanceOnEnter)
+						{
+							bcf.Checked = !bcf.Checked;
+							bcf.TryOnUpdate();
+						}
+						break;
+
+					case ActionField af:
+						if (!AdvanceOnEnter && af.OnEnter is not null)
+							try { af.OnEnter(); } catch (Exception) { }
+						break;
 				}
 
 				if (AdvanceOnEnter)
@@ -287,7 +323,7 @@ public class PagedScrollableDataEntry : Widget
 						CurrentPage.Next();
 				}
 
-				skip:
+			skip:
 				break;
 
 			default:
@@ -449,7 +485,7 @@ public class PagedScrollableDataEntry : Widget
         if (Pages.Any(p => p.PageID == ID))
 			return;
 
-		Pages.Add(new() { AttachedInstance = this });
+		Pages.Add(new() { PageID = ID, PageName = Name, AttachedInstance = this });
     }
 
 	public void RemovePage(string ID)
@@ -467,6 +503,41 @@ public class PagedScrollableDataEntry : Widget
 		CurrentPage.SelectedFieldIndex = 0;
 		CurrentPage.ScrollY = 0;
 		Pages.Clear();
+	}
+
+	public void NextPage()
+	{
+		if (!Pages.Any()) return;
+
+		if (CurrentPageIndex == Pages.Count - 1)
+			CurrentPageIndex = 0;
+		else
+			CurrentPageIndex++;
+
+		if (CurrentPage.ResetSelectionOnFocus)
+			CurrentPage.SelectedFieldIndex = 0;
+	}
+
+	public void PreviousPage()
+	{
+		if (!Pages.Any()) return;
+
+		if (CurrentPageIndex == 0)
+			CurrentPageIndex = Pages.Count - 1;
+		else
+			CurrentPageIndex--;
+
+		if (CurrentPage.ResetSelectionOnFocus)
+			CurrentPage.SelectedFieldIndex = 0;
+	}
+
+	public void SwitchToPageByID(string ID)
+	{
+		int Index = Pages.FindIndex(pg => pg.PageID == ID);
+
+		if (Index == -1) return;
+
+		CurrentPageIndex = Index;
 	}
 
 	//	public void CenterTo(Dimensions d, int XOff = 0, int YOff = 0)

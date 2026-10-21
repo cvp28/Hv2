@@ -150,7 +150,7 @@ public static partial class Hv2
                 return;
             }
 
-            Thread.Sleep(10);
+            Thread.Sleep(100);
         }
     }
 
@@ -164,12 +164,16 @@ public static partial class Hv2
 
             if (DimensionsHaveChanged)
             {
-				CosmoRenderer.Resize();
+				// Ensure we have the absolute latest window dimensions for the following check
+				var CurrentDimensions = Dimensions.Current;
+
+				// Only resize the renderer if there will actually be any renderable space
+				if (CurrentDimensions.WindowWidth > 0 && CurrentDimensions.WindowHeight > 0)
+					CosmoRenderer.Resize();
 
                 Console.CursorVisible = false;
 
-                // Blocks until dimensions are stable for at least a second
-                ResizeRoutine();
+				Thread.Sleep(500);
             }
 
             // Do input
@@ -215,7 +219,7 @@ public static partial class Hv2
 
 		InputBuffer.TryDequeue(out var cki);
 
-		if (InputHooks.Any())
+		if (InputHooks.Count != 0)
 			foreach (var hook in InputHooks)
 				hook(cki);
 
@@ -231,9 +235,9 @@ public static partial class Hv2
 		{
 			GlobalKeyAction(cki);
 		}
-		else if (FocusedWidget is not null)
+		else
 		{
-			FocusedWidget.OnInput(cki);
+			FocusedWidget?.OnInput(cki);
 		}
 	}
 

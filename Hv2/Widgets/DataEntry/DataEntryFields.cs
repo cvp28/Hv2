@@ -13,7 +13,7 @@ namespace Hv2UI;
 [JsonDerivedType(typeof(ColorCodeField), "ccf")]
 [JsonDerivedType(typeof(ActionField), "af")]
 [JsonDerivedType(typeof(SearchableMenuField), "smf")]
-public class DataEntryField
+public abstract class DataEntryField
 {
     public string ID;
 
@@ -36,6 +36,8 @@ public class DataEntryField
     public Func<bool> VisibilityRule;
 
     public T As<T>() where T : DataEntryField => this as T; // A C programmer somewhere just died because of this
+
+    public abstract void Reset();
 }
 
 public class TextField : DataEntryField
@@ -91,11 +93,17 @@ public class TextField : DataEntryField
         catch (Exception)
         { }
 	}
+
+    public override void Reset()
+    {
+        defInputField.Clear();
+    }
 }
 
 public class BooleanCheckboxField : DataEntryField
 {
     public bool Checked;
+    private readonly bool ResetValue;
 
     public BooleanCheckboxField()
     { }
@@ -103,7 +111,9 @@ public class BooleanCheckboxField : DataEntryField
     public BooleanCheckboxField(string Text, bool Checked = true)
     {
         base.Text = Text;
+
         this.Checked = Checked;
+        ResetValue = Checked;
     }
 
     public Action<bool> OnUpdate;
@@ -117,6 +127,11 @@ public class BooleanCheckboxField : DataEntryField
 		catch (Exception)
 		{ }
 	}
+
+    public override void Reset()
+    {
+        Checked = ResetValue;
+    }
 }
 
 public class BooleanOptionField : DataEntryField
@@ -129,6 +144,7 @@ public class BooleanOptionField : DataEntryField
     /// true for Option1, false for Option2
     /// </summary>
     public bool Selected;
+    private readonly bool ResetValue;
 
     public Style SelectedStyle;
 
@@ -155,6 +171,11 @@ public class BooleanOptionField : DataEntryField
 		catch (Exception)
 		{ }
 	}
+
+    public override void Reset()
+    {
+        Selected = ResetValue;
+    }
 }
 
 public class ListField : DataEntryField
@@ -199,6 +220,11 @@ public class ListField : DataEntryField
 	{
 		return StringToCenter.PadLeft( ((TotalLength - StringToCenter.Length) / 2) + StringToCenter.Length).PadRight(TotalLength);
 	}
+
+    public override void Reset()
+    {
+        SelectedOptionIndex = 0;
+    }
 }
 
 public class ColorCodeField : DataEntryField
@@ -208,6 +234,8 @@ public class ColorCodeField : DataEntryField
     public byte B;
 
     public ColorCodeType Type;
+
+    private readonly (byte R, byte G, byte B, ColorCodeType Type) ResetValue;
 
     /// <summary>
     /// Range: 0 - 3 (0 = RGB/DEC Switch, 1 = Red Field, 2 = Green Field, 3 = Blue Field)
@@ -226,6 +254,8 @@ public class ColorCodeField : DataEntryField
         this.B = B;
 
         this.Type = Type;
+
+        ResetValue = (R, G, B, Type);
     }
 
     public Action<byte, byte, byte> OnUpdate;
@@ -239,6 +269,15 @@ public class ColorCodeField : DataEntryField
 		catch (Exception)
 		{ }
 	}
+
+    public override void Reset()
+    {
+        R = ResetValue.R;
+        G = ResetValue.G;
+        B = ResetValue.B;
+
+        Type = ResetValue.Type;
+    }
 
     internal void Next() => SelectedIndex = SelectedIndex == 3 ? 0 : ++SelectedIndex;
 
@@ -308,6 +347,11 @@ public class ActionField : DataEntryField
 		this.ButtonForeground = ButtonForeground;
 		this.ButtonBackground = ButtonBackground;
 	}
+
+    public override void Reset()
+    {
+        // nothing to really do here!
+    }
 }
 
 public class SearchableMenuField : DataEntryField
@@ -332,9 +376,11 @@ public class SearchableMenuField : DataEntryField
 
         SelectedOption = string.Empty;
 
-        smMenu = new(0, 0, MenuHeight);
-        smMenu.Visible = false;
-        smMenu.EnableSearching = true;
+        smMenu = new(0, 0, MenuHeight)
+        {
+            Visible = false,
+            EnableSearching = true
+        };
 
         foreach (var Option in Options)
             smMenu.AddOption(Option, delegate { });
@@ -353,4 +399,10 @@ public class SearchableMenuField : DataEntryField
 		catch (Exception)
 		{ }
 	}
+
+    public override void Reset()
+    {
+        smMenu.SelectedOption = 0;
+        SelectedOption = string.Empty;
+    }
 }

@@ -24,7 +24,9 @@ public abstract partial class Layer
 		}
 	}
 
-	internal PooledList<Widget> Widgets = [];
+	internal int ZIndex;
+
+	protected internal PooledList<Widget> Widgets = [];
 	
 	/// <summary>
 	/// A convenience dictionary provided so the client can easily store map-based state

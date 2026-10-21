@@ -10,6 +10,8 @@ public class PageContainer
 
 	[JsonInclude] internal List<DataEntryField> Fields = [];
 
+	public bool ResetSelectionOnFocus { get; set; } = true;
+
 	internal PagedScrollableDataEntry AttachedInstance;
 
 	internal int ScrollY = 0; // Index that tracks where in the menu we have scrolled to
