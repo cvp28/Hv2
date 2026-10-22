@@ -16,6 +16,7 @@ public static partial class Hv2
 
 	public static Renderer CosmoRenderer;
 	public static readonly PooledDictionary<string, Layer> Layers = [];
+	private static Layer[] ActiveLayers;
 
 	private static Widget _FocusedWidget;
 
@@ -60,7 +61,7 @@ public static partial class Hv2
 
 	private static bool Initialized = false;
 
-	public static void Initialize(bool LimitFrameRate = false)
+	public static void Initialize(int LayerCount, bool LimitFrameRate = false)
 	{
 		if (Initialized)
 			throw new Exception("Hv2 is already initialized.");
@@ -69,6 +70,8 @@ public static partial class Hv2
 
 		GlobalKeyActions = [];
 		InputHooks = [];
+
+		ActiveLayers = new Layer[LayerCount];
 
 		WindowWidth = Console.WindowWidth;
 		WindowHeight = Console.WindowHeight;
@@ -214,7 +217,7 @@ public static partial class Hv2
 
 	private static void HandleInput()
 	{
-		if (!InputBuffer.Any())
+		if (InputBuffer.IsEmpty)
 			return;
 
 		InputBuffer.TryDequeue(out var cki);
@@ -223,8 +226,8 @@ public static partial class Hv2
 			foreach (var hook in InputHooks)
 				hook(cki);
 
-		foreach (var l in Layers)
-			if (l.Value.Active && l.Value.KeyActions.TryGetValue((cki.Key, cki.Modifiers), out var LayerKeyAction))
+		foreach (var l in ActiveLayers)
+			if (l.KeyActions.TryGetValue((cki.Key, cki.Modifiers), out var LayerKeyAction))
 			{
 				LayerKeyAction(cki);
 				break;
@@ -246,20 +249,113 @@ public static partial class Hv2
 		// I wish I had a way to go down
 		// The humble staircase:
 
-		foreach (var l in Layers)
-			if (l.Value.Active)
-				foreach (var w in l.Value.Widgets)
-					if (w.Visible) w.Draw(CosmoRenderer);
+		foreach (var l in ActiveLayers)
+			foreach (var w in l.Widgets)
+				if (w.Visible) w.Draw(CosmoRenderer);
 
 		CosmoRenderer.Flush();
 	}
 
-	/// <summary>
-	/// Initiates a center-screen status message to display for the specified time
-	/// </summary>
-	/// <param name="Message">The message content</param>
-	/// <param name="Time">The time that this message will be on the screen</param>
-	public static void DoStatusMessage(string Message, TimeSpan Time, bool Flashing = true) => 
+    public static void AddLayer(string ID, Layer p)
+    {
+        if (ID == "")
+            throw new Exception("ID cannot be empty");
+
+        Layers.Add(ID, p);
+    }
+
+    /// <summary>
+    /// Retrieves a layer object from the internal dictionary of layers. Can return null.
+    /// </summary>
+    /// <param name="ID">ID of the layer object to retrieve</param>
+    /// <returns>The layer with the specified ID or null if the ID does not correspond to any layer</returns>
+    public static Layer GetLayer(string ID) => Layers.FirstOrDefault(kvp => kvp.Key == ID).Value;
+
+    public static T GetLayer<T>() where T : Layer
+    {
+        Layer l = Layers.Values.FirstOrDefault(t => t.GetType() == typeof(T));
+
+        if (l is null)
+            return null;
+
+        try
+        {
+            T temp = l as T;
+            return temp;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    public static T GetLayer<T>(string ID) where T : Layer
+    {
+        Layer l = Layers.FirstOrDefault(kvp => kvp.Key == ID).Value;
+
+        if (l is null)
+            return null;
+
+        try
+        {
+            return l as T;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
+    public static Layer GetLayer(int ZIndex)
+    {
+        bool ZIndexInvalid = ZIndex < 0 || ZIndex >= ActiveLayers.Length;
+
+        if (ZIndexInvalid)
+            return null;
+
+        return ActiveLayers[ZIndex];
+    }
+
+    /// <summary>
+    /// Sets a layer with the specified index to a layer with the specified ID. ID can be left empty to just hide the layer at the specified index.
+    /// </summary>
+    /// <param name="ID">The ID of the layer that was added with AddLayer(string, Layer). If left as default, it will hide the layer and not show anything in its place.</param>
+    /// <param name="ZIndex">The Z Index to draw the layer in. Ranges from 0 to LayerCount - 1 inclusive. Layers with higher Z values are displayed over top of those with smaller ones.</param>
+    public static void SetLayer(int ZIndex, string ID = "")
+    {
+        bool EmptyID = ID == "";
+
+        if (!Layers.ContainsKey(ID) && !EmptyID)
+            return;
+
+        bool ZIndexInvalid = ZIndex < 0 || ZIndex >= ActiveLayers.Length;
+
+        if (ZIndexInvalid)
+            return;
+
+        ActiveLayers[ZIndex]?.OnHide();
+        ActiveLayers[ZIndex] = null;
+
+        ActiveLayers[ZIndex] = Layers[ID];
+        ActiveLayers[ZIndex].ZIndex = ZIndex;
+
+        Layers[ID].OnShow();
+    }
+
+    public static bool IsLayerVisible(string ID)
+    {
+        if (!Layers.ContainsKey(ID))
+            return false;
+
+        return ActiveLayers.Contains(Layers[ID]);
+    }
+
+    /// <summary>
+    /// Initiates a center-screen status message to display for the specified time
+    /// </summary>
+    /// <param name="Message">The message content</param>
+    /// <param name="Time">The time that this message will be on the screen</param>
+    public static void DoStatusMessage(string Message, TimeSpan Time, bool Flashing = true) => 
 		PendingStatusMessages.Enqueue(new(Message, Time, Flashing));
 
 	/// <summary>

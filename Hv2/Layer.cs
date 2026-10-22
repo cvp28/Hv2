@@ -6,25 +6,7 @@ namespace Hv2UI;
 
 public abstract partial class Layer
 {
-	public bool Active
-	{
-		get => field;
-		set
-		{
-			field = value;
-
-			if (value)
-			{
-				OnShow();
-			}
-			else
-			{
-				OnHide();
-			}
-		}
-	}
-
-	internal int ZIndex;
+	public int ZIndex { get; internal set; }
 
 	protected internal PooledList<Widget> Widgets = [];
 	
@@ -35,10 +17,8 @@ public abstract partial class Layer
 
 	public PooledDictionary<Keybind, Action<ConsoleKeyInfo>> KeyActions = [];
 	
-	public Layer(bool Active = false)
-	{ 
-		this.Active = Active;
-	}
+	public Layer()
+	{ }
 	
 	public void AddWidgetsInternal()
 	{
