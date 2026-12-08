@@ -1,8 +1,7 @@
 ﻿using System.Text.Json;
-using Collections.Pooled;
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
 
 public class ScrollableDataEntry : Widget
 {
@@ -18,14 +17,20 @@ public class ScrollableDataEntry : Widget
 	public bool PaddingEnabled { get; set; } = true;
 	public int PaddingAmount { get; set; } = 2;
 
-	private int FieldOffsetAfterText => X + 1 + VisibleFields.MaxBy(f => f.Text.Length).Text.Length + PaddingAmount;
+	private int FieldOffsetAfterText => X + 1 + GetVisibleFields().MaxBy(f => f.Text.Length).Text.Length + PaddingAmount;
 
 	private int ScrollY = 0; // Index that tracks where in the menu we have scrolled to
-	private int ScrollYMax => VisibleFields.Length <= Height ? 0 : VisibleFields.Length - Height;
+	private int ScrollYMax {
+		get
+		{
+			var vf = GetVisibleFields();
+            return vf.Length <= Height ? 0 : vf.Length - Height;
+		}
+	}
 
 	public List<DataEntryField> Fields;
 
-    private DataEntryField[] VisibleFields => Fields.Where(f => {
+    private DataEntryField[] GetVisibleFields() => Fields.Where(f => {
 
 		try
 		{
@@ -118,10 +123,10 @@ public class ScrollableDataEntry : Widget
 
 	public override void Draw(Renderer r)
 	{
-		using var vf = VisibleFields.ToPooledList();
+		var vf = GetVisibleFields();
 
 		int CurrentYOff = 0;
-		int DrawCount = vf.Count > Height ? Height : vf.Count;
+		int DrawCount = vf.Length > Height ? Height : vf.Length;
 
 		ScrollY = Math.Clamp(ScrollY, 0, ScrollYMax);
 
@@ -138,9 +143,9 @@ public class ScrollableDataEntry : Widget
 			{
 				case TextField tf:
 				{
-					tf.defInputField.CursorVisible = VisibleFields[i].ID == Fields[SelectedFieldIndex].ID;
+					tf.defInputField.CursorVisible = vf[i].ID == Fields[SelectedFieldIndex].ID;
 
-					tf.defInputField.X = PaddingEnabled ? FieldOffsetAfterText : X + VisibleFields[i].Text.Length + 1;
+					tf.defInputField.X = PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1;
 					tf.defInputField.Y = Y + CurrentYOff;
 					tf.defInputField.Draw(r);
 					break;
@@ -152,7 +157,7 @@ public class ScrollableDataEntry : Widget
 					var Red = new Color24(200, 0, 0);
 
 					r.WriteAt(
-						PaddingEnabled ? FieldOffsetAfterText : X + VisibleFields[i].Text.Length + 1,
+						PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1,
 						Y + CurrentYOff,
 
 						bcf.Checked ? "✓" : "X",
@@ -167,7 +172,7 @@ public class ScrollableDataEntry : Widget
 
 				case BooleanOptionField bof:
 				{
-					int Option1X = PaddingEnabled ? FieldOffsetAfterText : X + VisibleFields[i].Text.Length + 1;
+					int Option1X = PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1;
 					int Option2X = Option1X + bof.TrueOption.Length + 2;
 
 					r.WriteAt(Option1X, Y + CurrentYOff, bof.TrueOption, Color24.White, Color24.Black, bof.Selected ? bof.SelectedStyle : Style.None);
@@ -177,7 +182,7 @@ public class ScrollableDataEntry : Widget
 
 				case ListField lf:
 				{
-					int RenderX = PaddingEnabled ? FieldOffsetAfterText : X + VisibleFields[i].Text.Length + 1;
+					int RenderX = PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1;
 
 					// very long very very silly line of code
 					string RenderText = lf.PaddingEnabled ? lf.CenteredByPadding(lf.Options[lf.SelectedOptionIndex], lf.Options.MaxBy(o => o.Length).Length + (PaddingAmount * 2)) : lf.Options[lf.SelectedOptionIndex];
@@ -190,7 +195,7 @@ public class ScrollableDataEntry : Widget
 
 				case ColorCodeField ccf:
 				{
-					int RenderX = PaddingEnabled ? FieldOffsetAfterText : X + VisibleFields[i].Text.Length + 1;
+					int RenderX = PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1;
 
 					// Index 0 (RGB/HEX Switch)
 					r.WriteAt(
@@ -272,7 +277,7 @@ public class ScrollableDataEntry : Widget
 
 				case ActionField af:
 				{
-					int RenderX = PaddingEnabled ? FieldOffsetAfterText : X + VisibleFields[i].Text.Length + 1;
+					int RenderX = PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1;
 
 					r.WriteAt(RenderX, Y + CurrentYOff, $"[{af.ButtonText}]");
 					break;
@@ -280,7 +285,7 @@ public class ScrollableDataEntry : Widget
 
 				case SearchableMenuField smf:
 				{
-					int ThisX = PaddingEnabled ? FieldOffsetAfterText : X + VisibleFields[i].Text.Length + 1;
+					int ThisX = PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1;
 					int ThisY = Y + CurrentYOff;
 
 					smf.smMenu.X = ThisX;
@@ -596,7 +601,7 @@ public class ScrollableDataEntry : Widget
 	{
         if (SelectedFieldIndex == 0)
         {
-            SelectedFieldIndex = VisibleFields.Length - 1;
+            SelectedFieldIndex = GetVisibleFields().Length - 1;
             ScrollY = ScrollYMax;
         }
         else
@@ -622,7 +627,7 @@ public class ScrollableDataEntry : Widget
 
 	private void Next()
 	{
-        if (SelectedFieldIndex == VisibleFields.Length - 1)
+        if (SelectedFieldIndex == GetVisibleFields().Length - 1)
         {
             SelectedFieldIndex = 0;
             ScrollY = 0;
@@ -650,7 +655,7 @@ public class ScrollableDataEntry : Widget
 
 	private bool IsValidIndex(int Index) => Index >= 0 && Index < Fields.Count;
 
-    public DataEntryField CurrentlySelectedField => VisibleFields[SelectedFieldIndex];
+    public DataEntryField CurrentlySelectedField => GetVisibleFields()[SelectedFieldIndex];
 
 	private bool AtTop => ScrollY == 0;
 	

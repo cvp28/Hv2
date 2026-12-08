@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
 
 [JsonDerivedType(typeof(TextField), "tf")]
 [JsonDerivedType(typeof(BooleanCheckboxField), "bcf")]
@@ -151,13 +151,14 @@ public class BooleanOptionField : DataEntryField
     public BooleanOptionField()
     { }
 
-    public BooleanOptionField(string Text, string TrueOption, string FalseOption, Style SelectedStyle = Style.Underlined, bool Selected = true)
+    public BooleanOptionField(string Text, string TrueOption, string FalseOption, Style SelectedStyle = Style.Underlined, bool Selected = true, bool ResetValue = false)
     {
         base.Text = Text;
         this.TrueOption = TrueOption;
         this.FalseOption = FalseOption;
         this.SelectedStyle = SelectedStyle;
         this.Selected = Selected;
+        this.ResetValue = ResetValue;
     }
 
     public Action<bool> OnUpdate;
@@ -197,9 +198,9 @@ public class ListField : DataEntryField
     {
         base.Text = Text;
 
-        if (Options.Any())
+        if (Options.Length != 0)
         {
-            this.Options = Options.ToList();
+            this.Options = [.. Options];
             SelectedOptionIndex = 0;
         }
     }
@@ -286,7 +287,7 @@ public class ColorCodeField : DataEntryField
     internal void DoColorInput(char Character)
     {
     begin:
-        string Str = string.Empty;
+        string Str;
 
         if (Type == ColorCodeType.RgbHex)
             Str = SelectedIndex switch { 1 => R.ToString("X"), 2 => G.ToString("X"), 3 => B.ToString("X") };

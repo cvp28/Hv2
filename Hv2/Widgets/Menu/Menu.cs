@@ -1,7 +1,7 @@
 ﻿
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
 
 public class Menu : Widget
 {

@@ -1,9 +1,8 @@
-﻿
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 
-namespace Hv2UI;
+namespace Hv2;
 
-public static partial class Hv2
+public partial class Hv2App
 {
     [DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]
     internal static extern void winmmTimeBeginPeriod(int Period);

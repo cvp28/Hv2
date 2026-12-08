@@ -13,9 +13,6 @@
   </PropertyGroup>
   
   <ItemGroup>
-    <Reference Include="Collections.Pooled">
-      <HintPath>Binaries\Collections.Pooled.dll</HintPath>
-    </Reference>
     <Reference Include="Cosmo">
       <HintPath>Binaries\Cosmo.dll</HintPath>
     </Reference>

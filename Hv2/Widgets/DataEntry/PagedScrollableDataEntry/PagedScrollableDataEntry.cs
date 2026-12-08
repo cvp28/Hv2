@@ -2,9 +2,7 @@
 
 using Cosmo;
 
-using Collections.Pooled;
-
-namespace Hv2UI;
+namespace Hv2;
 
 public class PagedScrollableDataEntry : Widget
 {
@@ -21,7 +19,7 @@ public class PagedScrollableDataEntry : Widget
 	public bool PaddingEnabled { get; set; } = true;
 	public int PaddingAmount { get; set; } = 2;
 
-	private int FieldOffsetAfterText => X + 1 + CurrentPage.VisibleFields.MaxBy(f => f.Text.Length).Text.Length + PaddingAmount;
+	private int FieldOffsetAfterText => X + 1 + CurrentPage.GetVisibleFields().MaxBy(f => f.Text.Length).Text.Length + PaddingAmount;
 
 	private List<PageContainer> Pages;
 	public PageContainer this[int Index] => Pages[Index];
@@ -74,10 +72,10 @@ public class PagedScrollableDataEntry : Widget
 		if (ShowPageHeader)
 			r.WriteAt(X + 1, Y, $"{CurrentPage.PageName} ← Shift+Tab {CurrentPageIndex + 1}/{Pages.Count} Tab →");
 
-		using var vf = CurrentPage.VisibleFields.ToPooledList();
+		var vf = CurrentPage.GetVisibleFields();
 
 		int CurrentYOff = ShowPageHeader ? 1 : 0;
-		int DrawCount = vf.Count > Height ? Height : vf.Count;
+		int DrawCount = vf.Length > Height ? Height : vf.Length;
 
 		CurrentPage.ScrollY = Math.Clamp(CurrentPage.ScrollY, 0, CurrentPage.ScrollYMax);
 
@@ -474,7 +472,7 @@ public class PagedScrollableDataEntry : Widget
 
 	private bool IsValidIndex(int Index) => Index >= 0 && Index < Pages.Count;
 
-    public DataEntryField CurrentlySelectedField => CurrentPage.VisibleFields[CurrentPage.SelectedFieldIndex];
+    public DataEntryField CurrentlySelectedField => CurrentPage.GetVisibleFields()[CurrentPage.SelectedFieldIndex];
 
 	private bool AtTop => CurrentPage.ScrollY == 0;
 	

@@ -4,7 +4,7 @@ using System.Diagnostics;
 
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
 
 public enum InputFilter
 {
@@ -27,8 +27,8 @@ public partial class InputField : Widget
 
 	public bool ClearOnSubmit { get; set; } = false;
 
-	public int CursorX => (X + Prompt.Length + CurrentBufferIndex) % Hv2.WindowWidth;
-	public int CursorY => ((X + Prompt.Length + CurrentBufferIndex) / Hv2.WindowWidth) + Y;
+	public int CursorX => (X + Prompt.Length + CurrentBufferIndex) % Instance.WindowWidth;
+	public int CursorY => ((X + Prompt.Length + CurrentBufferIndex) / Instance.WindowWidth) + Y;
 
 	public bool CursorVisible { get; set; } = true;
 
@@ -38,7 +38,7 @@ public partial class InputField : Widget
 	public Color24 CursorBackground { get; set; } = Color24.White;
 
 	public bool HistoryEnabled { get; set; } = true;
-	public List<string> History { get; set; } = new();
+	public List<string> History { get; set; } = [];
 	public int CurrentHistoryIndex { get; private set; } = 0;
 
 	public bool HighlightingEnabled { get; set; } = false;
@@ -57,10 +57,10 @@ public partial class InputField : Widget
 	internal StringBuilder Buffer = new();
 	private int CurrentBufferIndex = 0;
 
-	private List<Token> CurrentTokens = new();
-	private List<Token> TempTokens = new();
+	private readonly List<Token> CurrentTokens = [];
+	private readonly List<Token> TempTokens = [];
 
-	private List<int> SnapPoints = new();
+	private readonly List<int> SnapPoints = [];
 
 	private bool InAutoCompleteMode = false;
 	private bool InHistoryMode = false;
@@ -73,7 +73,7 @@ public partial class InputField : Widget
 	[GeneratedRegex("\"(.*?)\"|([\\S]*)", RegexOptions.IgnoreCase)]
 	private static partial Regex TokenizerRegex();
 
-	private Stopwatch CursorTimer = new();
+	private readonly Stopwatch CursorTimer = new();
 	private bool InternalDrawCursor = true;
 	#endregion
 
@@ -121,7 +121,7 @@ public partial class InputField : Widget
 		// Draw buffer using tokens from tokenizer
 		foreach (var Token in CurrentTokens)
 		{
-			var (TokenX, TokenY) = Hv2.GetCoordsFromOffsetEx(X + Prompt.Length, Y, Token.StartIndex);
+			var (TokenX, TokenY) = Instance.GetCoordsFromOffsetEx(X + Prompt.Length, Y, Token.StartIndex);
 			r.WriteAt(TokenX, TokenY, Token.RawContent, Token.HighlightForeground, Token.HighlightBackground, Style.None);
 		}
 
@@ -228,7 +228,7 @@ public partial class InputField : Widget
 					var temp = OnRetrieveSuggestions(SelectedToken, CurrentTokens)?.ToArray();
 
 					// If the caller returned null (for whatever reason) or the returned container did not have any elements
-					if (temp is null || !temp.Any())
+					if (temp is null || temp.Length == 0)
 					{
 						CurrentCompletionsIndex = 0;
 						InAutoCompleteMode = false;
@@ -567,7 +567,7 @@ public partial class InputField : Widget
 			});
 		}
 
-		return TempTokens.ToArray();
+		return [.. TempTokens];
 	}
 
 	private void CursorToStart()
@@ -615,7 +615,7 @@ public partial class InputField : Widget
 		CursorLeft();
 	}
 
-	private int IncrementInRange(int Value, int LowerBound, int UpperBound)
+	private static int IncrementInRange(int Value, int LowerBound, int UpperBound)
 	{
 		if (Value < UpperBound)
 			return Value + 1;
@@ -623,7 +623,7 @@ public partial class InputField : Widget
 			return LowerBound;
 	}
 
-	private int DecrementInRange(int Value, int LowerBound, int UpperBound)
+	private static int DecrementInRange(int Value, int LowerBound, int UpperBound)
 	{
 		if (Value > LowerBound)
 			return Value - 1;
