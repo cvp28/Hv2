@@ -11,8 +11,8 @@ public class SearchField<T> : Widget
 	
 	public Func<string, Task<IEnumerable<(string, T)>>> SearchAction;
 	
-	private InputField Input;
-	private ScrollableMenu Menu;
+	private readonly InputField Input;
+	private readonly ScrollableMenu Menu;
 	
 	private IEnumerable<(string Text, T Result)> CurrentResults;
 	

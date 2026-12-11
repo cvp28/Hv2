@@ -1,7 +1,6 @@
-﻿
-using System.Runtime.InteropServices;
+﻿using System.Runtime.InteropServices;
 
-namespace Hv2UI;
+namespace Hv2;
 
 public partial class Hv2App
 {

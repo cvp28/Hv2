@@ -33,8 +33,9 @@ public abstract partial class Layer
 			Widgets.Add(w);
 		}
 	}
-	
-	public virtual void OnShow()
+
+	// Staticly typed bros crying rn
+	public virtual void OnShow(params dynamic[] Args)
 	{ }
 	
 	public virtual void OnHide()

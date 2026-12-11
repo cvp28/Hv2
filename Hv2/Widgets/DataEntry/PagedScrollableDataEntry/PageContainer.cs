@@ -17,7 +17,7 @@ public class PageContainer
 	internal int ScrollY = 0; // Index that tracks where in the menu we have scrolled to
 	internal int ScrollYMax => VisibleFieldCount <= AttachedInstance.Height ? 0 : VisibleFieldCount - AttachedInstance.Height;
 
-	internal DataEntryField[] VisibleFields => Fields.Where(IsFieldVisible).ToArray();
+	internal DataEntryField[] GetVisibleFields() => [.. Fields.Where(IsFieldVisible)];
 	internal int VisibleFieldCount => Fields.Count(IsFieldVisible);
 
 	[JsonIgnore] public DataEntryField CurrentField => Fields[SelectedFieldIndex];

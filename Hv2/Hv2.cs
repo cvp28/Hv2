@@ -42,10 +42,9 @@ public partial class Hv2App
 	public int LastFPS { get; private set; }
 
     /// <summary>
-    /// <para>Sleeps for the minimum timing resolution of the host OS after each mainloop iteration</para>
-    /// <para>This should equate to 64 FPS on Windows and 100 FPS on Linux (assuming default CONFIG_HZ of 100)</para>
+    /// <para>Sleeps for the value specified in FrameLimiterMs after each mainloop iteration</para>
     /// </summary>
-    public bool FrameRateLimiterEnabled { get; set; }
+	public bool FrameRateLimiterEnabled { get; set; }
 
 	public TimeSpan MainLoopElapsed { get; private set; }			// Measures MainLoop execution time
 	public TimeSpan FrameRateLimiterElapsed { get; private set; }    // Measures time spent sleeping (if FrameRateLimiter is enabled)
@@ -125,16 +124,16 @@ public partial class Hv2App
         }
     }
 
-    private void MainLoop()
+	private void MainLoop()
 	{
 		while (Running)
 		{
-			Renderer.FrameRateLimiterEnabled = FrameRateLimiterEnabled;
+			CosmoRenderer.FrameRateLimiterEnabled = FrameRateLimiterEnabled;
 
 			long MainLoopStartTicks = Stopwatch.GetTimestamp();
 
-            if (DimensionsHaveChanged)
-            {
+			MainLoopElapsed = ExecuteTimed(delegate
+			{
 				// Ensure we have the absolute latest window dimensions for the following check
 				var CurrentDimensions = Dimensions.Current;
 
@@ -142,18 +141,14 @@ public partial class Hv2App
 				if (CurrentDimensions.WindowWidth > 0 && CurrentDimensions.WindowHeight > 0)
 					Renderer.Resize();
 
-                Console.CursorVisible = false;
+                    Console.CursorVisible = false;
 
+                    Thread.Sleep(500);
+                }
+
+				Console.CursorVisible = false;
 				Thread.Sleep(500);
-            }
-
-            // Do input
-            HandleInput();
-
-			// Do rendering
-			RenderLayers(Layers);
-
-			// Render current status message if set (label being visible means the message should be set)
+			}
 			if (lblCurrentStatusMessage.Visible)
 				lblCurrentStatusMessage.Draw(Renderer);
 
@@ -167,11 +162,25 @@ public partial class Hv2App
 			if (FrameRateLimiterEnabled) // TODO (Carson): Somehow make this better
             {
 				Thread.Sleep(10);
+
+				//	// Hardcoded 60 FPS limit for now
+				//	var sleep_time = TimeSpan.FromSeconds(1.0 / 60) - MainLoopElapsed;
+				//	
+				//	if (sleep_time.Milliseconds > 0)
+				//	{
+				//		PlatformEnableHighResolutionTiming();
+				//		Thread.Sleep((int)Math.Floor(sleep_time.TotalMilliseconds));
+				//		PlatformDisableHighResolutionTiming();
+				//	}
 			}
 
-			FrameRateLimiterElapsed = Stopwatch.GetElapsedTime(FrameRateLimiterStartTicks);
-		}
-	}
+	[MethodImpl(MethodImplOptions.AggressiveInlining)]	// Avoid function call overhead for what is basically just a macro for simple timing
+	private TimeSpan ExecuteTimed(Action Action)
+	{
+        var StartTicks = Stopwatch.GetTimestamp();
+        Action();
+        return Stopwatch.GetElapsedTime(StartTicks);
+    }
 
 	private void HandleInput()
 	{
@@ -185,7 +194,7 @@ public partial class Hv2App
 				if (!hook(cki)) return;
 
 		foreach (var l in ActiveLayers)
-			if (l.KeyActions.TryGetValue((cki.Key, cki.Modifiers), out var LayerKeyAction))
+			if (l is not null && l.KeyActions.TryGetValue((cki.Key, cki.Modifiers), out var LayerKeyAction))
 			{
 				if (!LayerKeyAction(cki)) return;
 				else break;
@@ -202,14 +211,15 @@ public partial class Hv2App
 		}
 	}
 
-	private void RenderLayers(IDictionary<string, Layer> Layers)
+	private void RenderLayers()
 	{
 		// I wish I had a way to go down
 		// The humble staircase:
 
 		foreach (var l in ActiveLayers)
-			foreach (var w in l.Widgets)
-				if (w.Visible) w.Draw(Renderer);
+			if (l is not null)
+				foreach (var w in l.Widgets)
+					if (w.Visible) w.Draw(Renderer);
 
 		Renderer.Flush();
 	}
@@ -295,18 +305,21 @@ public partial class Hv2App
         ActiveLayers[ZIndex]?.OnHide();
         ActiveLayers[ZIndex] = null;
 
-        ActiveLayers[ZIndex] = Layers[ID];
-        ActiveLayers[ZIndex].ZIndex = ZIndex;
+        if (EmptyID)
+            return;
 
-        Layers[ID].OnShow();
+        Layer layer = Layers[ID];
+        ActiveLayers[ZIndex] = layer;
+        layer.ZIndex = ZIndex;
+        layer.OnShow();
     }
 
     public bool IsLayerVisible(string ID)
     {
-        if (!Layers.ContainsKey(ID))
+        if (!Layers.TryGetValue(ID, out Layer value))
             return false;
 
-        return ActiveLayers.Contains(Layers[ID]);
+        return ActiveLayers.Contains(value);
     }
 
     /// <summary>

@@ -1,5 +1,4 @@
 ﻿using System.Text.Json;
-
 using Cosmo;
 
 namespace Hv2UI;
@@ -31,7 +30,7 @@ public class ScrollableDataEntry : Widget
 
 	public List<DataEntryField> Fields;
 
-    private DataEntryField[] GetVisibleFields() => [.. Fields.Where(f => {
+	private DataEntryField[] GetVisibleFields() => [.. Fields.Where(f => {
 
 		try
 		{
