@@ -1,7 +1,6 @@
 ﻿global using Keybind = (System.ConsoleKey Key, System.ConsoleModifiers Modifiers);
 
 using System.Diagnostics;
-
 using Cosmo;
 
 namespace Hv2UI;
@@ -128,27 +127,26 @@ public partial class Hv2App
 	{
 		while (Running)
 		{
-			CosmoRenderer.FrameRateLimiterEnabled = FrameRateLimiterEnabled;
+			Renderer.FrameRateLimiterEnabled = FrameRateLimiterEnabled;
 
 			long MainLoopStartTicks = Stopwatch.GetTimestamp();
 
-			MainLoopElapsed = ExecuteTimed(delegate
+			// Ensure we have the absolute latest window dimensions for the following check
+			var CurrentDimensions = Dimensions.Current;
+
+			// Only resize the renderer if there will actually be any renderable space
+			if (CurrentDimensions.WindowWidth > 0 && CurrentDimensions.WindowHeight > 0)
 			{
-				// Ensure we have the absolute latest window dimensions for the following check
-				var CurrentDimensions = Dimensions.Current;
-
-				// Only resize the renderer if there will actually be any renderable space
-				if (CurrentDimensions.WindowWidth > 0 && CurrentDimensions.WindowHeight > 0)
-					Renderer.Resize();
-
-                    Console.CursorVisible = false;
-
-                    Thread.Sleep(500);
-                }
+				Renderer.Resize();
 
 				Console.CursorVisible = false;
+
 				Thread.Sleep(500);
 			}
+
+			Console.CursorVisible = false;
+			Thread.Sleep(500);
+
 			if (lblCurrentStatusMessage.Visible)
 				lblCurrentStatusMessage.Draw(Renderer);
 
@@ -160,27 +158,11 @@ public partial class Hv2App
 			var FrameRateLimiterStartTicks = Stopwatch.GetTimestamp();
 
 			if (FrameRateLimiterEnabled) // TODO (Carson): Somehow make this better
-            {
+			{
 				Thread.Sleep(10);
-
-				//	// Hardcoded 60 FPS limit for now
-				//	var sleep_time = TimeSpan.FromSeconds(1.0 / 60) - MainLoopElapsed;
-				//	
-				//	if (sleep_time.Milliseconds > 0)
-				//	{
-				//		PlatformEnableHighResolutionTiming();
-				//		Thread.Sleep((int)Math.Floor(sleep_time.TotalMilliseconds));
-				//		PlatformDisableHighResolutionTiming();
-				//	}
 			}
-
-	[MethodImpl(MethodImplOptions.AggressiveInlining)]	// Avoid function call overhead for what is basically just a macro for simple timing
-	private TimeSpan ExecuteTimed(Action Action)
-	{
-        var StartTicks = Stopwatch.GetTimestamp();
-        Action();
-        return Stopwatch.GetElapsedTime(StartTicks);
-    }
+		}
+	}
 
 	private void HandleInput()
 	{

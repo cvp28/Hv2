@@ -4,7 +4,7 @@ using System.Text.Json.Serialization;
 
 using Cosmo;
 
-namespace Hv2;
+namespace Hv2UI;
 
 [JsonDerivedType(typeof(TextField), "tf")]
 [JsonDerivedType(typeof(BooleanCheckboxField), "bcf")]

@@ -1,7 +1,7 @@
 ﻿
 using Cosmo;
 
-namespace Hv2;
+namespace Hv2UI;
 
 internal class StatusMessage
 {

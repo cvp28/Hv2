@@ -1,6 +1,6 @@
 ﻿using System.Runtime.InteropServices;
 
-namespace Hv2;
+namespace Hv2UI;
 
 public partial class Hv2App
 {

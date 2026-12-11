@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 
 using Cosmo;
 
-namespace Hv2;
+namespace Hv2UI;
 
 public class TextBox : Widget
 {

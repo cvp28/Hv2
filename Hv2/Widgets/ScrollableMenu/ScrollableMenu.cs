@@ -3,7 +3,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Timers;
 
-namespace Hv2;
+namespace Hv2UI;
 
 public class ScrollableMenu : Widget
 {
