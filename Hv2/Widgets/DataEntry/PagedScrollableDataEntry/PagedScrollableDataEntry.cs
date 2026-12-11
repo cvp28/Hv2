@@ -2,8 +2,6 @@
 
 using Cosmo;
 
-using Collections.Pooled;
-
 namespace Hv2UI;
 
 public class PagedScrollableDataEntry : Widget
@@ -74,10 +72,10 @@ public class PagedScrollableDataEntry : Widget
 		if (ShowPageHeader)
 			r.WriteAt(X + 1, Y, $"{CurrentPage.PageName} ← Shift+Tab {CurrentPageIndex + 1}/{Pages.Count} Tab →");
 
-		using var vf = CurrentPage.VisibleFields.ToPooledList();
+		var vf = CurrentPage.VisibleFields;
 
 		int CurrentYOff = ShowPageHeader ? 1 : 0;
-		int DrawCount = vf.Count > Height ? Height : vf.Count;
+		int DrawCount = vf.Length > Height ? Height : vf.Length;
 
 		CurrentPage.ScrollY = Math.Clamp(CurrentPage.ScrollY, 0, CurrentPage.ScrollYMax);
 

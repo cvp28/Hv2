@@ -1,16 +1,17 @@
-﻿using Cosmo;
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.Collections.Concurrent;
+
+using Cosmo;
 
 namespace Hv2UI;
 
-public static partial class Hv2
+public partial class Hv2App
 {
-	private static Thread Hv2Worker;
+	private Thread Hv2Worker;
 	
-	internal static ConcurrentQueue<ConsoleKeyInfo> InputBuffer;
+	internal readonly ConcurrentQueue<ConsoleKeyInfo> InputBuffer = [];
 	
-	private static void Hv2WorkerProc()
+	private void Hv2WorkerProc()
 	{
 		while (Running)
 		{
@@ -21,9 +22,6 @@ public static partial class Hv2
 
 			Console.CursorVisible = false;
 
-			WindowWidth = Console.WindowWidth;
-			WindowHeight = Console.WindowHeight;
-
             UpdateDimensions(ref CurrentDimensions);
             DimensionsHaveChanged = DimensionsAreDifferent(CurrentDimensions, LastDimensions);
             LastDimensions = CurrentDimensions;
@@ -32,7 +30,7 @@ public static partial class Hv2
 		}
 	}
 
-    private static bool DimensionsAreDifferent(Dimensions d, Dimensions d2)
+    private bool DimensionsAreDifferent(Dimensions d, Dimensions d2)
     {
         bool WindowWidthChanged = d.WindowWidth != d2.WindowWidth;
         bool WindowHeightChanged = d.WindowHeight != d2.WindowHeight;
@@ -42,7 +40,7 @@ public static partial class Hv2
         return WindowWidthChanged || WindowHeightChanged || BufferWidthChanged || BufferHeightChanged;
     }
 
-    private static void UpdateDimensions(ref Dimensions d)
+    private void UpdateDimensions(ref Dimensions d)
     {
         d.WindowWidth = Console.WindowWidth;
         d.WindowHeight = Console.WindowHeight;
@@ -50,18 +48,18 @@ public static partial class Hv2
         d.BufferHeight = Console.BufferHeight;
     }
 
-    private static ConcurrentQueue<StatusMessage> PendingStatusMessages = [];
+    private ConcurrentQueue<StatusMessage> PendingStatusMessages = [];
 
-    private static StatusMessage CurrentStatusMessage;
-    private static long CurrentStatusMessageStartingTimestamp;
-    private static Label lblCurrentStatusMessage = new(0, 0, string.Empty) { Visible = false };     // We just use a label internally to display status messages
+    private StatusMessage CurrentStatusMessage;
+    private long CurrentStatusMessageStartingTimestamp;
+    private readonly Label lblCurrentStatusMessage = new(0, 0, string.Empty) { Visible = false };     // We just use a label internally to display status messages
 
-    public static TimeSpan StatusMessageFlashInterval = TimeSpan.FromSeconds(0.5);
+    public TimeSpan StatusMessageFlashInterval = TimeSpan.FromSeconds(0.5);
 
-    private static long StatusMessageLastFlash;
-    private static bool FlashToggle = false;
+    private long StatusMessageLastFlash;
+    private bool FlashToggle = false;
 
-    private static void HandleStatusMessages()
+    private void HandleStatusMessages()
     {
         if (CurrentStatusMessage is null)
         {
@@ -73,8 +71,8 @@ public static partial class Hv2
             lblCurrentStatusMessage.Foreground = CurrentStatusMessage.Foreground;
             lblCurrentStatusMessage.Background = CurrentStatusMessage.Background;
 
-            lblCurrentStatusMessage.X = (WindowWidth / 2) - (CurrentStatusMessage.Message.Length / 2);
-            lblCurrentStatusMessage.Y = WindowHeight / 2;
+            lblCurrentStatusMessage.X = (Renderer.Width / 2) - (CurrentStatusMessage.Message.Length / 2);
+            lblCurrentStatusMessage.Y = Renderer.Width / 2;
 
             lblCurrentStatusMessage.Visible = true;
 

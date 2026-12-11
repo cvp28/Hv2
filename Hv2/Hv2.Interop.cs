@@ -3,13 +3,8 @@ using System.Runtime.InteropServices;
 
 namespace Hv2UI;
 
-public static partial class Hv2
+public partial class Hv2App
 {
-    [DllImport("winmm.dll", EntryPoint = "timeBeginPeriod")]
-    internal static extern void winmmTimeBeginPeriod(int Period);
-
-    [DllImport("winmm.dll", EntryPoint = "timeEndPeriod")]
-    internal static extern void winmmTimeEndPeriod(int Period);
 
     [DllImport("kernel32.dll", EntryPoint = "GetStdHandle", SetLastError = true)]
     public static extern IntPtr k32GetStdHandle(int nStdHandle);

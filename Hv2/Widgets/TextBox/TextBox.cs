@@ -81,14 +81,6 @@ public class TextBox : Widget
 
 	private List<Pixel> ScreenBuffer;
 
-	private static Pixel BlankCharacter = new()
-	{
-		Character = ' ',
-		Foreground = Color24.White,
-		Background = Color24.Black,
-		Style = 0
-	};
-
 	private List<TextBoxModifyAction> ModifyHistory;
 
 	private int ScreenBufferSize => Width * (Height + ScrollbackLines);
@@ -168,7 +160,7 @@ public class TextBox : Widget
 			var BufferToRender = CollectionsMarshal.AsSpan(ScreenBuffer).Slice(IndexStart, Length);
 
 			// Draw screen buffer
-			r.DrawPixelBuffer2D(X + 1, Y + 1, Width, Height, in BufferToRender);
+			r.DrawPixelBuffer2D(X + 1, Y + 1, Width, in BufferToRender);
 
 			// Draw scrollbar
 			if (ScrollbarVisible)
@@ -227,7 +219,7 @@ public class TextBox : Widget
 			ScreenBuffer.Clear();
 
 			for (int i = 0; i < TotalCells; i++)
-				ScreenBuffer.Add(BlankCharacter);
+				ScreenBuffer.Add(new(0, ' ', Color24.White, Color24.Black, 0));
 		}
 	}
 
@@ -310,7 +302,7 @@ public class TextBox : Widget
 
 			// Add a new line at the bottom full of blank characters
 			for (int i = 0; i < Width; i++)
-				ScreenBuffer.Add(BlankCharacter);
+				ScreenBuffer.Add(new(0, ' ', Color24.White, Color24.Black, 0));
 
 			CursorX = 0;
 			CursorY = BufferHeight - 2;
@@ -502,13 +494,7 @@ public class TextBox : Widget
 		{
 			lock (ScreenBufferLock)
 			{
-				ScreenBuffer[IndexUnderCursor] = new()
-				{
-					Character = Character,
-					Foreground = Foreground,
-					Background = Background,
-					Style = 0
-				};
+				ScreenBuffer[IndexUnderCursor] = new(0, Character, Foreground, Background, 0);
 			}
 		}
 		catch (Exception ex)

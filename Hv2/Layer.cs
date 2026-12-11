@@ -1,31 +1,37 @@
 ﻿using System.Reflection;
 
-using Collections.Pooled;
-
 namespace Hv2UI;
 
 public abstract partial class Layer
 {
 	public int ZIndex { get; internal set; }
 
-	protected internal PooledList<Widget> Widgets = [];
+	protected internal List<Widget> Widgets = [];
 	
 	/// <summary>
 	/// A convenience dictionary provided so the client can easily store map-based state
 	/// </summary>
-	protected PooledDictionary<string, dynamic> State = [];
+	protected Dictionary<string, dynamic> State = [];
 
-	public PooledDictionary<Keybind, Action<ConsoleKeyInfo>> KeyActions = [];
-	
-	public Layer()
-	{ }
+	public readonly Dictionary<Keybind, Func<ConsoleKeyInfo, bool>> KeyActions = [];
+
+	protected internal Hv2App Instance;
+
+	public Layer(Hv2App Instance)
+	{
+		this.Instance = Instance;
+	}
 	
 	public void AddWidgetsInternal()
 	{
 		var fields = GetType().GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).Where(p => p.IsDefined(typeof(WidgetAttribute))).ToArray();
 		
 		foreach (var field in fields)
-			Widgets.Add(field.GetValue(this) as Widget);
+		{
+			var w = field.GetValue(this) as Widget;
+			w.Instance = Instance;
+			Widgets.Add(w);
+		}
 	}
 	
 	public virtual void OnShow()

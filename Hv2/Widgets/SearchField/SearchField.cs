@@ -160,13 +160,11 @@ public class SearchField<T> : Widget
 		Menu.DoStyle = !InputHasFocus;
 		
 		if (InputHasFocus)
-			Hv2.FocusedWidget = Input;
+			Instance.FocusedWidget = Input;
 		else
-			Hv2.FocusedWidget = Menu;
+			Instance.FocusedWidget = Menu;
 		
 		Input.Draw(r);
 		Menu.Draw(r);
 	}
-	
-	
 }

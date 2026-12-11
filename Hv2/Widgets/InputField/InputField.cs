@@ -19,6 +19,8 @@ public partial class InputField : Widget
 	public int X { get; set; } = 0;
 	public int Y { get; set; } = 0;
 
+	public int Width { get; set; } = 10;
+
 	public string Prompt { get; set; } = string.Empty;
 
 	public string EmptyMessage { get; set; } = string.Empty;
@@ -27,8 +29,8 @@ public partial class InputField : Widget
 
 	public bool ClearOnSubmit { get; set; } = false;
 
-	public int CursorX => (X + Prompt.Length + CurrentBufferIndex) % Hv2.WindowWidth;
-	public int CursorY => ((X + Prompt.Length + CurrentBufferIndex) / Hv2.WindowWidth) + Y;
+	public int CursorX => (X + Prompt.Length + CurrentBufferIndex) % Width;
+	public int CursorY => ((X + Prompt.Length + CurrentBufferIndex) / Width) + Y;
 
 	public bool CursorVisible { get; set; } = true;
 
@@ -121,7 +123,7 @@ public partial class InputField : Widget
 		// Draw buffer using tokens from tokenizer
 		foreach (var Token in CurrentTokens)
 		{
-			var (TokenX, TokenY) = Hv2.GetCoordsFromOffsetEx(X + Prompt.Length, Y, Token.StartIndex);
+			var (TokenX, TokenY) = Hv2App.GetCoordsFromOffsetEx(r, X + Prompt.Length, Y, Token.StartIndex);
 			r.WriteAt(TokenX, TokenY, Token.RawContent, Token.HighlightForeground, Token.HighlightBackground, Style.None);
 		}
 
