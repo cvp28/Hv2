@@ -1,10 +1,13 @@
 ﻿using System.Reflection;
 
-namespace Hv2UI;
+namespace Hv2;
+using Input;
 
 public abstract partial class Layer
 {
 	public int ZIndex { get; internal set; }
+
+	public bool Active { get; internal set; }
 
 	protected internal List<Widget> Widgets = [];
 	
@@ -13,13 +16,13 @@ public abstract partial class Layer
 	/// </summary>
 	protected Dictionary<string, dynamic> State = [];
 
-	public readonly Dictionary<Keybind, Func<ConsoleKeyInfo, bool>> KeyActions = [];
+	public readonly Dictionary<InputEvent, Func<InputEvent, bool>> KeyActions = [];
 
 	protected internal Hv2App Instance;
 
-	public Layer(Hv2App Instance)
+	public Layer()
 	{
-		this.Instance = Instance;
+
 	}
 	
 	public void AddWidgetsInternal()
@@ -35,9 +38,9 @@ public abstract partial class Layer
 	}
 
 	// Staticly typed bros crying rn
-	public virtual void OnShow(params dynamic[] Args)
+	public virtual void OnShow(Hv2App Instance, params dynamic[] Args)
 	{ }
 	
-	public virtual void OnHide()
+	public virtual void OnHide(Hv2App Instance)
 	{ }
 }

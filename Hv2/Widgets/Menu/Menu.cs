@@ -1,7 +1,9 @@
 ﻿
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
+
+using Input;
 
 public class Menu : Widget
 {
@@ -58,12 +60,15 @@ public class Menu : Widget
 		Options = new();
 	}
 
-	public override void OnInput(ConsoleKeyInfo cki)
+	public override void OnInput(InputEvent evt)
 	{
+		if (evt.Type != InputEventType.Key)
+			return;
+
 		if (Options.Count == 0)
 			return;
 
-		switch (cki.Key)
+		switch (evt.Key)
 		{
 			case ConsoleKey.UpArrow:
 				if (SelectedOption == 0)

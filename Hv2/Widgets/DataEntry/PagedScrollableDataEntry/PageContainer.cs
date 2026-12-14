@@ -1,7 +1,7 @@
 ﻿
 using System.Text.Json.Serialization;
 
-namespace Hv2UI;
+namespace Hv2;
 
 public class PageContainer
 {

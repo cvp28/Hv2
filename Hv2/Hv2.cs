@@ -1,16 +1,18 @@
-﻿global using Keybind = (System.ConsoleKey Key, System.ConsoleModifiers Modifiers);
+﻿using System.Diagnostics;
 
-using System.Diagnostics;
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
+using Input;
+using System.IO.Pipelines;
+using System.Threading.Channels;
 
 public partial class Hv2App
 {
 	public int Width => Renderer.Width;
 	public int Height => Renderer.Height;
 
-	public Renderer Renderer;
+	public readonly Renderer Renderer;
 	private readonly Dictionary<string, Layer> Layers = [];
 	private readonly Layer[] ActiveLayers = [];
 
@@ -30,8 +32,8 @@ public partial class Hv2App
 		}
 	}
 
-	public readonly Dictionary<Keybind, Func<ConsoleKeyInfo, bool>> GlobalKeyActions = [];
-	public readonly List<Func<ConsoleKeyInfo, bool>> InputHooks = [];
+	public readonly Dictionary<InputEvent, Func<InputEvent, bool>> GlobalKeyActions = [];
+	public readonly List<Func<InputEvent, bool>> InputHooks = [];
 
 	private bool Running = false;
 
@@ -48,17 +50,43 @@ public partial class Hv2App
 	public TimeSpan MainLoopElapsed { get; private set; }			// Measures MainLoop execution time
 	public TimeSpan FrameRateLimiterElapsed { get; private set; }    // Measures time spent sleeping (if FrameRateLimiter is enabled)
 
-	public Hv2App(int LayerCount = 3)
+	public delegate void InputDelegate(out byte[] Buffer);
+	private readonly InputDelegate InputFunc;
+
+	private Hv2App(int LayerCount, bool IsInteractive, int Width, int Height, InputDelegate InputDelegate, Renderer.OutputDelegate OutputDelegate)
 	{
-		// Initialize based on whether or not Hv2 has been set up to write to stdout or not
-		Renderer = new(Console.WindowWidth, Console.WindowHeight);
+		this.IsInteractive = IsInteractive;
+
+		if (IsInteractive)
+		{
+			TerminalSession = VTTerminalSession.Open();
+
+			Console.InputEncoding = System.Text.Encoding.UTF8;
+			Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+			InputFunc = ReadFromStdin;
+
+			Console.CursorVisible = false;
+			Renderer = new(Console.WindowWidth, Console.WindowHeight);
+		}
+		else
+		{
+			InputFunc = InputDelegate;
+			Renderer = new(Width, Height, OutputDelegate);
+		}
+
+		InputParser = new(16 * 1024 * 1024);
 
 		GlobalKeyActions = [];
 		InputHooks = [];
 
 		ActiveLayers = new Layer[LayerCount];
 
-		Hv2Worker = new(Hv2WorkerProc);
+		Hv2Worker = new(Hv2WorkerProc)
+		{
+			Name = "Hv2 Worker",
+			IsBackground = true
+		};
 
 		FPSIntervalTimer = new() { Interval = 1000 };
 		FPSIntervalTimer.Elapsed += (obj, args) =>
@@ -70,15 +98,67 @@ public partial class Hv2App
 		LastFPS = 0;
 		CurrentFPS = 0;
 
-		// Enable VT processing manually on Windows (just in case we are running on an old version)
-        if (OperatingSystem.IsWindows())
-        {
-            IntPtr hOut = k32GetStdHandle(-11);
+		//	// Enable VT processing manually on Windows (just in case we are running on an old version)
+        //	if (OperatingSystem.IsWindows())
+        //	{
+        //	    IntPtr hOut = k32GetStdHandle(-11);
+		//	
+        //	    k32GetConsoleMode(hOut, out uint mode);
+        //	    mode |= 4;
+        //	    k32SetConsoleMode(hOut, mode);
+        //	}
+	}
 
-            k32GetConsoleMode(hOut, out uint mode);
-            mode |= 4;
-            k32SetConsoleMode(hOut, mode);
-        }
+	public static Hv2App CreateInteractive(int LayerCount = 3)
+		=> new(LayerCount, true, Console.WindowWidth, Console.WindowHeight, null, null);
+
+	public static Hv2App CreateHeadless(int Width, int Height, InputDelegate InputDelegate, Renderer.OutputDelegate OutputDelegate, int LayerCount = 3)
+		=> new(LayerCount, false, Width, Height, InputDelegate, OutputDelegate);
+
+	private void ReadFromStdin(out byte[] Buffer)
+	{
+		Span<byte> buf = stackalloc byte[4096];
+		int read = Console.OpenStandardInput().Read(buf);
+
+		if (read == 0)
+		{
+			Buffer = null;
+			return;
+		}
+
+		Buffer = new byte[read];
+		buf[..read].CopyTo(Buffer);
+	}
+
+	public void Resize(int NewWidth, int NewHeight)
+	{
+		if (IsInteractive)
+			throw new Exception("Cannot manually resize when running in an interactive session");
+
+		Renderer.Resize(NewWidth, NewHeight);
+	}
+
+	/// <summary>
+	/// 
+	/// </summary>
+	/// <param name="Data">The data to write to the app's input stream</param>
+	/// <param name="Length">Optional: Specifies to only write a certain amount of bytes. If 0, Data.Length is used instead.</param>
+	/// <returns></returns>
+	public void WriteToInput(byte[] Data, int Length = 0)
+	{
+		if (Length > Data.Length || Length < 0)
+			throw new ArgumentOutOfRangeException(nameof(Length), "Specified length cannot be greater than actual buffer length or negative");
+
+		if (IsInteractive)
+		{
+			throw new Exception("Cannot manually write to input stream when running in an interactive session");
+		}
+		else
+		{
+			//	InputStream.Write(Data, 0, Length > 0 ? Length : Data.Length);
+			//	InputStream.Seek(0, SeekOrigin.Begin);
+			//	InputStream.SetLength(Length > 0 ? Length : Data.Length);
+		}
 	}
 
 	public static (int X, int Y) GetCoordsFromOffsetEx(Renderer r, int X, int Y, int Offset)
@@ -131,28 +211,28 @@ public partial class Hv2App
 
 			long MainLoopStartTicks = Stopwatch.GetTimestamp();
 
-			// Ensure we have the absolute latest window dimensions for the following check
-			var CurrentDimensions = Dimensions.Current;
+			if (IsInteractive && DimensionsHaveChanged)
+				ResizeRoutine();
 
-			// Only resize the renderer if there will actually be any renderable space
-			if (CurrentDimensions.WindowWidth > 0 && CurrentDimensions.WindowHeight > 0)
-			{
-				Renderer.Resize();
+			HandleInput();
+			RenderLayers();
 
-				Console.CursorVisible = false;
-
-				Thread.Sleep(500);
-			}
-
-			Console.CursorVisible = false;
-			Thread.Sleep(500);
+			HandleStatusMessages();
 
 			if (lblCurrentStatusMessage.Visible)
 				lblCurrentStatusMessage.Draw(Renderer);
 
+			if (IsInteractive)
+			{
+				Console.CursorVisible = false;
+
+				UpdateDimensions(ref CurrentDimensions);
+				DimensionsHaveChanged = DimensionsAreDifferent(CurrentDimensions, LastDimensions);
+				LastDimensions = CurrentDimensions;
+			}
+
 			CurrentFPS++;
 			MainLoopElapsed = Stopwatch.GetElapsedTime(MainLoopStartTicks);
-
 
 			// Frame rate limiter
 			var FrameRateLimiterStartTicks = Stopwatch.GetTimestamp();
@@ -169,28 +249,36 @@ public partial class Hv2App
 		if (InputBuffer.IsEmpty)
 			return;
 
-		InputBuffer.TryDequeue(out var cki);
+		InputBuffer.TryDequeue(out var evt);
 
 		if (InputHooks.Count != 0)
 			foreach (var hook in InputHooks)
-				if (!hook(cki)) return;
+				if (!hook(evt)) return;
 
 		foreach (var l in ActiveLayers)
-			if (l is not null && l.KeyActions.TryGetValue((cki.Key, cki.Modifiers), out var LayerKeyAction))
+		{
+			if (l is not null)
+				foreach (var w in l.Widgets)
+					w.OnAllInput(evt);
+
+			if (l is not null && l.KeyActions.TryGetValue(evt, out var LayerKeyAction))
 			{
-				if (!LayerKeyAction(cki)) return;
+				if (!LayerKeyAction(evt)) return;
 				else break;
 			}
+		}
 
 		// Global KeyActions take precedence before focused widgets
-		if (GlobalKeyActions.TryGetValue((cki.Key, cki.Modifiers), out var GlobalKeyAction))
+		if (GlobalKeyActions.TryGetValue(evt, out var GlobalKeyAction))
 		{
-			if (!GlobalKeyAction(cki)) return;
+			if (!GlobalKeyAction(evt)) return;
 		}
 		else
 		{
-			FocusedWidget?.OnInput(cki);
+			FocusedWidget?.OnInput(evt);
 		}
+
+
 	}
 
 	private void RenderLayers()
@@ -284,16 +372,19 @@ public partial class Hv2App
         if (ZIndexInvalid)
             return;
 
-        ActiveLayers[ZIndex]?.OnHide();
+        ActiveLayers[ZIndex]?.Active = false;
+        ActiveLayers[ZIndex]?.OnHide(this);
         ActiveLayers[ZIndex] = null;
 
         if (EmptyID)
             return;
 
         Layer layer = Layers[ID];
+
         ActiveLayers[ZIndex] = layer;
         layer.ZIndex = ZIndex;
-        layer.OnShow();
+        layer.OnShow(this);
+		layer.Active = true;
     }
 
     public bool IsLayerVisible(string ID)
@@ -352,8 +443,12 @@ public partial class Hv2App
 	
 	public void SignalExit()
 	{
+		if (IsInteractive)
+			TerminalSession.Dispose();
+
 		Running = false;
 		FPSIntervalTimer.Stop();
+		Hv2Worker.Join();
 	}
 
 	public void RefreshRenderer() => Renderer.Refresh();

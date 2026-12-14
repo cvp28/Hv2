@@ -2,7 +2,9 @@
 
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
+
+using Input;
 
 public class PagedScrollableDataEntry : Widget
 {
@@ -244,9 +246,12 @@ public class PagedScrollableDataEntry : Widget
 			r.WriteAt(X, Y + (ShowPageHeader ? 1 : 0) + Height - 1, "↓");
 	}
 
-	public override void OnInput(ConsoleKeyInfo cki)
+	public override void OnInput(InputEvent evt)
 	{
-		switch (cki.Key)
+		if (evt.Type != InputEventType.Key)
+			return;
+
+		switch (evt.Key)
 		{
 			case ConsoleKey.UpArrow:
 				CurrentPage.Previous();
@@ -258,7 +263,7 @@ public class PagedScrollableDataEntry : Widget
 
 			case ConsoleKey.Tab:
 
-				if (cki.Modifiers.HasFlag(ConsoleModifiers.Shift))
+				if (evt.Shift)
 					PreviousPage();
 				else
 					NextPage();
@@ -315,7 +320,7 @@ public class PagedScrollableDataEntry : Widget
 
 				if (AdvanceOnEnter)
 				{
-					if ((ConsoleModifiers.Shift & cki.Modifiers) != 0)
+					if (evt.Shift)
 						CurrentPage.Previous();
 					else
 						CurrentPage.Next();
@@ -330,12 +335,12 @@ public class PagedScrollableDataEntry : Widget
 				switch (CurrentlySelectedField)
 				{
 					case TextField tf:
-						tf.defInputField.OnInput(cki);
+						tf.defInputField.OnInput(evt);
 						tf.TryOnUpdate();
 						break;
 
 					case BooleanCheckboxField bcf:
-                        bcf.Checked = cki.Key switch
+                        bcf.Checked = evt.Key switch
                         {
                             ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar => !bcf.Checked
                         };
@@ -343,7 +348,7 @@ public class PagedScrollableDataEntry : Widget
 						break;
 
 					case BooleanOptionField bof:
-						bof.Selected = cki.Key switch
+						bof.Selected = evt.Key switch
 						{
 							ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar => !bof.Selected
 						};
@@ -351,7 +356,7 @@ public class PagedScrollableDataEntry : Widget
 						break;
 
 					case ListField lf:
-						switch (cki.Key)
+						switch (evt.Key)
 						{
 							case ConsoleKey.LeftArrow:
                                 if (lf.SelectedOptionIndex == 0)
@@ -376,12 +381,12 @@ public class PagedScrollableDataEntry : Widget
 						switch (ccf.SelectedIndex)
 						{
 							case 0:
-								if (cki.Key == ConsoleKey.Spacebar || cki.Key == ConsoleKey.Enter)
+								if (evt.Key == ConsoleKey.Spacebar || evt.Key == ConsoleKey.Enter)
 									ccf.Type = ccf.Type == ColorCodeType.RgbHex ? ColorCodeType.RgbDec : ColorCodeType.RgbHex;
 								break;
 
 							case 1:
-								switch (cki.Key)
+								switch (evt.Key)
 								{
 									case ConsoleKey.OemPlus:
 									case ConsoleKey.Add:
@@ -398,13 +403,13 @@ public class PagedScrollableDataEntry : Widget
 										break;
 
 									default:
-                                        ccf.DoColorInput(cki.KeyChar);
+                                        ccf.DoColorInput(evt.Char);
                                         break;
 								}
 								break;
 
 							case 2:
-								switch (cki.Key)
+								switch (evt.Key)
 								{
 									case ConsoleKey.OemPlus:
 									case ConsoleKey.Add:
@@ -421,13 +426,13 @@ public class PagedScrollableDataEntry : Widget
 										break;
 
                                     default:
-                                        ccf.DoColorInput(cki.KeyChar);
+                                        ccf.DoColorInput(evt.Char);
                                         break;
                                 }
 								break;
 
 							case 3:
-								switch (cki.Key)
+								switch (evt.Key)
 								{
 									case ConsoleKey.OemPlus:
 									case ConsoleKey.Add:
@@ -444,15 +449,15 @@ public class PagedScrollableDataEntry : Widget
 										break;
 
                                     default:
-                                        ccf.DoColorInput(cki.KeyChar);
+                                        ccf.DoColorInput(evt.Char);
                                         break;
                                 }
 								break;
 						}
 
-						if (cki.Key == ConsoleKey.RightArrow)
+						if (evt.Key == ConsoleKey.RightArrow)
 							ccf.Next();
-						else if (cki.Key == ConsoleKey.LeftArrow)
+						else if (evt.Key == ConsoleKey.LeftArrow)
 							ccf.Previous();
 
 						break;
@@ -460,7 +465,7 @@ public class PagedScrollableDataEntry : Widget
 
 					case ActionField af:
 					{
-						if (cki.Key == ConsoleKey.Spacebar && af.OnEnter is not null)
+						if (evt.Key == ConsoleKey.Spacebar && af.OnEnter is not null)
 							try { af.OnEnter(); } catch (Exception) { }
 
 						break;

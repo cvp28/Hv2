@@ -3,8 +3,9 @@ using System.Globalization;
 using System.Text.Json.Serialization;
 
 using Cosmo;
+using Hv2.Input;
 
-namespace Hv2UI;
+namespace Hv2;
 
 [JsonDerivedType(typeof(TextField), "tf")]
 [JsonDerivedType(typeof(BooleanCheckboxField), "bcf")]
@@ -74,11 +75,11 @@ public class TextField : DataEntryField
                 return;
 
             defInputField.Buffer.Clear();
-            defInputField.Buffer.Append(value);
+            defInputField.Buffer.AddRange(value.EnumerateRunes());
 
             // Hacky way of getting the InputField to register the fact that we just filled it with text
             // Needed to render properly
-            defInputField.OnInput(new(' ', ConsoleKey.End, false, false, false));
+            defInputField.OnInput(InputEvent.FromKey(ConsoleKey.End));
         }
     }
 

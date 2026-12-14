@@ -1,9 +1,10 @@
-﻿using Cosmo;
+﻿using System.Text;
 using System.Diagnostics;
-using System.Text;
-using System.Timers;
 
-namespace Hv2UI;
+using Cosmo;
+
+namespace Hv2;
+using Input;
 
 public class ScrollableMenu : Widget
 {
@@ -229,9 +230,12 @@ public class ScrollableMenu : Widget
 		}
 	}
 	
-	public override void OnInput(ConsoleKeyInfo cki)
+	public override void OnInput(InputEvent evt)
 	{
-		switch (cki.Key)
+		if (evt.Type != InputEventType.Key)
+			return;
+
+		switch (evt.Key)
 		{
 			case ConsoleKey.UpArrow:
 				if (SelectedOption == 0)
@@ -289,7 +293,7 @@ public class ScrollableMenu : Widget
 				if (!EnableSearching)
 					break;
 
-                char c = cki.KeyChar;
+                char c = evt.Char;
 
                 if (!(char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsWhiteSpace(c) || char.IsSymbol(c)))
                     break;

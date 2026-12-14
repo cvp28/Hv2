@@ -1,7 +1,8 @@
 ﻿
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
+using Input;
 
 public enum CalendarView
 {
@@ -29,7 +30,7 @@ public class Calendar : Widget
         this.View = View;
     }
 
-    public override void OnInput(ConsoleKeyInfo cki)
+    public override void OnInput(InputEvent cki)
     {
         
     }
@@ -62,7 +63,7 @@ public class Calendar : Widget
     {
         for (int i = 0; i < DayNumerals.Length; i++)
         {
-            r.WriteAt(X + i, Y, DayNumerals[i]);
+            //r.WriteAt(X + i, Y, DayNumerals[i]);
         }
     }
 

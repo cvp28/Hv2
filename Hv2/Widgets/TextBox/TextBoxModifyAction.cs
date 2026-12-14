@@ -1,7 +1,8 @@
-﻿
+﻿using System.Text;
+
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
 
 internal struct TextBoxModifyAction
 {
@@ -12,7 +13,7 @@ internal struct TextBoxModifyAction
 	public int CursorY;
 
 	// Write Type
-	public char Character;
+	public Rune Character;
 
 	public Color24 Foreground;
 	public Color24 Background;

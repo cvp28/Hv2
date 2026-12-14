@@ -1,6 +1,6 @@
 ﻿
 
-namespace Hv2UI;
+namespace Hv2;
 
 public enum Alignment
 {

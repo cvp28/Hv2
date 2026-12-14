@@ -1,9 +1,10 @@
-﻿using System.Diagnostics;
+﻿using System.Text;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
 
 public class TextBox : Widget
 {
@@ -170,7 +171,7 @@ public class TextBox : Widget
 					X + Width + 1,
 					Y + 1 + (int) Remap(ScrollbarPercentage, 0.0, 1.0, 0.0, (double) Height - 1),
 
-					BoxChars.Vertical,
+					(Rune) BoxChars.Vertical,
 
 					ScrollbarColor,
 					Color24.Black,
@@ -219,7 +220,7 @@ public class TextBox : Widget
 			ScreenBuffer.Clear();
 
 			for (int i = 0; i < TotalCells; i++)
-				ScreenBuffer.Add(new(0, ' ', Color24.White, Color24.Black, 0));
+				ScreenBuffer.Add(new(0, (Rune) ' ', Color24.White, Color24.Black, 0));
 		}
 	}
 
@@ -266,7 +267,7 @@ public class TextBox : Widget
 						break;
 
 					case TextBoxModifyType.Write:
-						Write(m.Character, m.Foreground, m.Background, true);
+						Write((Rune) m.Character, m.Foreground, m.Background, true);
 						OmitCursorHistoryEntries = true;
 						break;
 				}
@@ -302,7 +303,7 @@ public class TextBox : Widget
 
 			// Add a new line at the bottom full of blank characters
 			for (int i = 0; i < Width; i++)
-				ScreenBuffer.Add(new(0, ' ', Color24.White, Color24.Black, 0));
+				ScreenBuffer.Add(new(0, (Rune) ' ', Color24.White, Color24.Black, 0));
 
 			CursorX = 0;
 			CursorY = BufferHeight - 2;
@@ -402,35 +403,35 @@ public class TextBox : Widget
 
 	#region Writing API
 
-	public void WriteLine() => Write('\n');
+	public void WriteLine() => Write((Rune) '\n');
 
 	public void WriteLine(string Text) => WriteLine(Text, Color24.White, Color24.Black);
 
 	public void WriteLine(string Text, Color24 Foreground, Color24 Background)
 	{
 		Write(Text, Foreground, Background);
-		Write('\n');
+		Write((Rune) '\n');
 	}
 
-	public void WriteLine(char Character) => WriteLine(Character, Color24.White, Color24.Black);
+	public void WriteLine(Rune Character) => WriteLine(Character, Color24.White, Color24.Black);
 
-	public void WriteLine(char Character, Color24 Foreground, Color24 Background)
+	public void WriteLine(Rune Character, Color24 Foreground, Color24 Background)
 	{
 		Write(Character, Foreground, Background);
-		Write('\n');
+		Write((Rune) '\n');
 	}
 
 	public void Write(string Text) => Write(Text, Color24.White, Color24.Black);
 
 	public void Write(string Text, Color24 Foreground, Color24 Background)
 	{
-		foreach (var c in Text) Write(c, Foreground, Background);
+		foreach (var c in Text.EnumerateRunes()) Write(c, Foreground, Background);
 	}
 
-	public void Write(char Character) => Write(Character, Color24.White, Color24.Black);
+	public void Write(Rune Character) => Write(Character, Color24.White, Color24.Black);
 
 	// Base-level writing function that actually writes the character to the buffer and does newline/carriage-return logic
-	public void Write(char Character, Color24 Foreground, Color24 Background, bool OmitHistoryEntry = false)
+	public void Write(Rune Character, Color24 Foreground, Color24 Background, bool OmitHistoryEntry = false)
 	{
 		if (DoLogging && !OmitHistoryEntry)
 			LogStreamWriter.Write(Character);
@@ -455,9 +456,9 @@ public class TextBox : Widget
 
 		ModifyChar(Character, Foreground, Background);
 
-		if (Character == '\r')
+		if (Character == (Rune) '\r')
 			CursorX = 0;
-		else if (Character == '\n')
+		else if (Character == (Rune) '\n')
 			NextLine();
 		else
 			AdvanceCursor();
@@ -468,9 +469,9 @@ public class TextBox : Widget
 			return;
 	}
 
-	public void WriteCharInPlace(char Character) => WriteCharInPlace(Character, Color24.White, Color24.Black);
+	public void WriteCharInPlace(Rune Character) => WriteCharInPlace(Character, Color24.White, Color24.Black);
 
-	public void WriteCharInPlace(char Character, Color24 Foreground, Color24 Background)
+	public void WriteCharInPlace(Rune Character, Color24 Foreground, Color24 Background)
 	{
 		ModifyChar(Character, Foreground, Background);
 
@@ -488,7 +489,7 @@ public class TextBox : Widget
 		});
 	}
 
-	private void ModifyChar(char Character, Color24 Foreground, Color24 Background)
+	private void ModifyChar(Rune Character, Color24 Foreground, Color24 Background)
 	{
 		try
 		{

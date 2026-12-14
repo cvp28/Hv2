@@ -1,7 +1,9 @@
 ﻿using System.Text.Json;
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
+
+using Input;
 
 public class ScrollableDataEntry : Widget
 {
@@ -320,15 +322,18 @@ public class ScrollableDataEntry : Widget
 			r.WriteAt(X, Y + Height - 1, "↓");
 	}
 
-	public override void OnInput(ConsoleKeyInfo cki)
+	public override void OnInput(InputEvent evt)
 	{
-		switch (cki.Key)
+		if (evt.Type != InputEventType.Key)
+			return;
+
+		switch (evt.Key)
 		{
 			case ConsoleKey.UpArrow:
 			{
 				if (CurrentlySelectedField is SearchableMenuField smf && smf.IsSearching)
 				{
-					smf.smMenu.OnInput(cki);
+					smf.smMenu.OnInput(evt);
 					break;
 				}
 
@@ -340,7 +345,7 @@ public class ScrollableDataEntry : Widget
 			{
 				if (CurrentlySelectedField is SearchableMenuField smf && smf.IsSearching)
 				{
-					smf.smMenu.OnInput(cki);
+					smf.smMenu.OnInput(evt);
 					break;
 				}
 
@@ -398,7 +403,7 @@ public class ScrollableDataEntry : Widget
 
 				if (AdvanceOnEnter)
 				{
-					if ((ConsoleModifiers.Shift & cki.Modifiers) != 0)
+					if (evt.Shift)
 						Previous();
 					else
 						Next();
@@ -413,12 +418,12 @@ public class ScrollableDataEntry : Widget
 				switch (CurrentlySelectedField)
 				{
 					case TextField tf:
-						tf.defInputField.OnInput(cki);
+						tf.defInputField.OnInput(evt);
 						tf.TryOnUpdate();
 						break;
 
 					case BooleanCheckboxField bcf:
-                        bcf.Checked = cki.Key switch
+                        bcf.Checked = evt.Key switch
                         {
                             ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar => !bcf.Checked,
 							_ => bcf.Checked
@@ -427,7 +432,7 @@ public class ScrollableDataEntry : Widget
 						break;
 
 					case BooleanOptionField bof:
-						bof.Selected = cki.Key switch
+						bof.Selected = evt.Key switch
 						{
 							ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar => !bof.Selected,
 							_ => bof.Selected
@@ -436,7 +441,7 @@ public class ScrollableDataEntry : Widget
 						break;
 
 					case ListField lf:
-						switch (cki.Key)
+						switch (evt.Key)
 						{
 							case ConsoleKey.LeftArrow:
                                 if (lf.SelectedOptionIndex == 0)
@@ -461,12 +466,12 @@ public class ScrollableDataEntry : Widget
 						switch (ccf.SelectedIndex)
 						{
 							case 0:
-								if (cki.Key == ConsoleKey.Spacebar || cki.Key == ConsoleKey.Enter)
+								if (evt.Key == ConsoleKey.Spacebar || evt.Key == ConsoleKey.Enter)
 									ccf.Type = ccf.Type == ColorCodeType.RgbHex ? ColorCodeType.RgbDec : ColorCodeType.RgbHex;
 								break;
 
 							case 1:
-								switch (cki.Key)
+								switch (evt.Key)
 								{
 									case ConsoleKey.OemPlus:
 									case ConsoleKey.Add:
@@ -483,13 +488,13 @@ public class ScrollableDataEntry : Widget
 										break;
 
 									default:
-                                        ccf.DoColorInput(cki.KeyChar);
+                                        ccf.DoColorInput(evt.Char);
                                         break;
 								}
 								break;
 
 							case 2:
-								switch (cki.Key)
+								switch (evt.Key)
 								{
 									case ConsoleKey.OemPlus:
 									case ConsoleKey.Add:
@@ -506,13 +511,13 @@ public class ScrollableDataEntry : Widget
 										break;
 
                                     default:
-                                        ccf.DoColorInput(cki.KeyChar);
+                                        ccf.DoColorInput(evt.Char);
                                         break;
                                 }
 								break;
 
 							case 3:
-								switch (cki.Key)
+								switch (evt.Key)
 								{
 									case ConsoleKey.OemPlus:
 									case ConsoleKey.Add:
@@ -529,15 +534,15 @@ public class ScrollableDataEntry : Widget
 										break;
 
                                     default:
-                                        ccf.DoColorInput(cki.KeyChar);
+                                        ccf.DoColorInput(evt.Char);
                                         break;
                                 }
 								break;
 						}
 
-						if (cki.Key == ConsoleKey.RightArrow)
+						if (evt.Key == ConsoleKey.RightArrow)
 							ccf.Next();
-						else if (cki.Key == ConsoleKey.LeftArrow)
+						else if (evt.Key == ConsoleKey.LeftArrow)
 							ccf.Previous();
 
 						break;
@@ -545,7 +550,7 @@ public class ScrollableDataEntry : Widget
 
 					case ActionField af:
 					{
-						if (cki.Key == ConsoleKey.Spacebar && af.OnEnter is not null)
+						if (evt.Key == ConsoleKey.Spacebar && af.OnEnter is not null)
 							try { af.OnEnter(); } catch (Exception) { }
 
 						break;
@@ -559,19 +564,19 @@ public class ScrollableDataEntry : Widget
 
 						if (smf.IsSearching)
 						{
-							if (cki.Key == ConsoleKey.Escape)
+							if (evt.Key == ConsoleKey.Escape)
 							{
 								smf.IsSearching = false;
 								smf.smMenu.Visible = false;
 							}
 							else
 							{
-								smf.smMenu.OnInput(cki);
+								smf.smMenu.OnInput(evt);
 							}
 						}
 						else
 						{
-							if (cki.Key == ConsoleKey.Delete)
+							if (evt.Key == ConsoleKey.Delete)
 								smf.SelectedOption = string.Empty;
 						}
 

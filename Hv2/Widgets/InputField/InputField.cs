@@ -4,7 +4,9 @@ using System.Diagnostics;
 
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
+
+using Input;
 
 public enum InputFilter
 {
@@ -19,7 +21,7 @@ public partial class InputField : Widget
 	public int X { get; set; } = 0;
 	public int Y { get; set; } = 0;
 
-	public int Width { get; set; } = 10;
+	public int Width { get; set; } = 30;
 
 	public string Prompt { get; set; } = string.Empty;
 
@@ -40,7 +42,7 @@ public partial class InputField : Widget
 	public Color24 CursorBackground { get; set; } = Color24.White;
 
 	public bool HistoryEnabled { get; set; } = true;
-	public List<string> History { get; set; } = [];
+	public List<Rune[]> History { get; set; } = [];
 	public int CurrentHistoryIndex { get; private set; } = 0;
 
 	public bool HighlightingEnabled { get; set; } = false;
@@ -50,13 +52,13 @@ public partial class InputField : Widget
 
 	public InputFilter Filter { get; set; } = InputFilter.None;
 
-	public int BufferLength => Buffer.Length;
+	public int BufferLength => Buffer.Count;
 
 	public Action<string> OnInputReady { get; set; }
 	public Func<string, bool> OnCharInput { get; set; }
 
 	#region Non-Public Members
-	internal StringBuilder Buffer = new();
+	internal List<Rune> Buffer = new();
 	private int CurrentBufferIndex = 0;
 
 	private readonly List<Token> CurrentTokens = [];
@@ -117,33 +119,39 @@ public partial class InputField : Widget
 	{
 		r.WriteAt(X, Y, Prompt);
 
-		if (Buffer.Length == 0 && EmptyMessage is not null && EmptyMessage.Length > 0)
+		if (Buffer.Count == 0 && EmptyMessage is not null && EmptyMessage.Length > 0)
 			r.WriteAt(X + Prompt.Length, Y, EmptyMessage, EmptyMessageForeground, EmptyMessageBackground, Style.None);
 
-		// Draw buffer using tokens from tokenizer
-		foreach (var Token in CurrentTokens)
-		{
-			var (TokenX, TokenY) = Hv2App.GetCoordsFromOffsetEx(r, X + Prompt.Length, Y, Token.StartIndex);
-			r.WriteAt(TokenX, TokenY, Token.RawContent, Token.HighlightForeground, Token.HighlightBackground, Style.None);
-		}
+		//	// Draw buffer using tokens from tokenizer
+		//	foreach (var Token in CurrentTokens)
+		//	{
+		//		var (TokenX, TokenY) = Hv2App.GetCoordsFromOffsetEx(r, X + Prompt.Length, Y, Token.StartIndex);
+		//		r.WriteAt(TokenX, TokenY, Token.RawContent, Token.HighlightForeground, Token.HighlightBackground, Style.None);
+		//	}
+
+		for (int i = 0; i < Buffer.Count; i++)
+			r.WriteAt(X + Prompt.Length + i, Y, Buffer[i]);
 
 		if (CursorVisible && InternalDrawCursor)
 		{
-			if (Buffer.Length > 0 && CurrentBufferIndex != Buffer.Length)
+			if (Buffer.Count > 0 && CurrentBufferIndex != Buffer.Count)
 				r.WriteAt(CursorX, CursorY, $"{Buffer[CurrentBufferIndex]}", CursorForeground, CursorBackground, Style.None);
-			else if (Buffer.Length == 0 && EmptyMessage is not null && EmptyMessage.Length > 0)
-				r.WriteAt(CursorX, CursorY, EmptyMessage[0], CursorForeground, CursorBackground, Style.None);
+			else if (Buffer.Count == 0 && EmptyMessage is not null && EmptyMessage.Length > 0)
+				r.WriteAt(CursorX, CursorY, (Rune) EmptyMessage[0], CursorForeground, CursorBackground, Style.None);
 			else
-				r.WriteAt(CursorX, CursorY, ' ', CursorForeground, CursorBackground, Style.None);
+				r.WriteAt(CursorX, CursorY, (Rune) ' ', CursorForeground, CursorBackground, Style.None);
 		}
 	}
 
-	public override void OnInput(ConsoleKeyInfo cki)
+	public override void OnInput(InputEvent evt)
 	{
-		if (cki.Key != ConsoleKey.Tab)
+		if (evt.Type != InputEventType.Key && evt.Type != InputEventType.Char)
+			return;
+
+		if (evt.Key != ConsoleKey.Tab)
 			InAutoCompleteMode = false;
 
-		if (cki.Key != ConsoleKey.UpArrow && cki.Key != ConsoleKey.DownArrow)
+		if (evt.Key != ConsoleKey.UpArrow && evt.Key != ConsoleKey.DownArrow)
 		{
 			InHistoryMode = false;
 			CurrentHistoryIndex = 0;
@@ -155,7 +163,7 @@ public partial class InputField : Widget
 
 		bool RaiseInputEvent = false;
 
-		switch (cki.Key)
+		switch (evt.Key)
 		{
 			case ConsoleKey.Tab:
 				var SelectedToken = CurrentTokens.FirstOrDefault(t => t.Selected);
@@ -191,33 +199,54 @@ public partial class InputField : Widget
 				{
 					if (SelectedToken.Quoted)
 					{
-						Buffer.Remove(SelectedToken.StartIndex, SelectedToken.Content.Length + 2);
+						Buffer.RemoveRange(SelectedToken.StartIndex, SelectedToken.Content.GetRuneCount() + 2);
+						//Buffer.Remove(SelectedToken.StartIndex, SelectedToken.Content.Length + 2);
 
 						if (InsertQuotes)
 						{
-							Buffer.Insert(SelectedToken.StartIndex, $"\"{NewTokenContent}\"");
-							CurrentBufferIndex = SelectedToken.StartIndex + NewTokenContent.Length + 2;
+							var Runes = $"\"{NewTokenContent}\"".EnumerateRunes();
+
+							foreach (var r in Runes)
+								Buffer.Add(r);
+
+							//Buffer.Insert(SelectedToken.StartIndex, $"\"{NewTokenContent}\"");
+							CurrentBufferIndex = SelectedToken.StartIndex + Runes.Count() + 2;
 						}
 						else
 						{
-							Buffer.Insert(SelectedToken.StartIndex, NewTokenContent);
-							CurrentBufferIndex = SelectedToken.StartIndex + NewTokenContent.Length;
+							var Runes = NewTokenContent.EnumerateRunes();
+
+							foreach (var r in Runes)
+								Buffer.Add(r);
+
+							//Buffer.Insert(SelectedToken.StartIndex, NewTokenContent);
+							CurrentBufferIndex = SelectedToken.StartIndex + Runes.Count();
 						}
 
 					}
 					else
 					{
-						Buffer.Remove(SelectedToken.StartIndex, SelectedToken.Content.Length);
+						Buffer.RemoveRange(SelectedToken.StartIndex, SelectedToken.Content.GetRuneCount());
 
 						if (InsertQuotes)
 						{
-							Buffer.Insert(SelectedToken.StartIndex, $"\"{NewTokenContent}\"");
-							CurrentBufferIndex = SelectedToken.StartIndex + NewTokenContent.Length + 2;
+							var Runes = $"\"{NewTokenContent}\"".EnumerateRunes();
+
+							foreach (var r in Runes)
+								Buffer.Add(r);
+
+							//Buffer.Insert(SelectedToken.StartIndex, $"\"{NewTokenContent}\"");
+							CurrentBufferIndex = SelectedToken.StartIndex + Runes.Count() + 2;
 						}
 						else
 						{
-							Buffer.Insert(SelectedToken.StartIndex, NewTokenContent);
-							CurrentBufferIndex = SelectedToken.StartIndex + NewTokenContent.Length;
+							var Runes = NewTokenContent.EnumerateRunes();
+
+							foreach (var r in Runes)
+								Buffer.Add(r);
+
+							//Buffer.Insert(SelectedToken.StartIndex, NewTokenContent);
+							CurrentBufferIndex = SelectedToken.StartIndex + Runes.Count();
 						}
 					}
 				}
@@ -273,20 +302,20 @@ public partial class InputField : Widget
 				if (CurrentHistoryIndex == -1)
 				{
 					Buffer.Clear();
-					Buffer.Insert(0, BufferBackup);
+					Buffer.AddRange(BufferBackup.EnumerateRunes());
 
-					if (Buffer.Length == 0)
+					if (Buffer.Count == 0)
 						CurrentBufferIndex = 0;
 					else
-						CurrentBufferIndex = Buffer.Length;
+						CurrentBufferIndex = Buffer.Count;
 
 					InHistoryMode = false;
 				}
 				else
 				{
 					Buffer.Clear();
-					Buffer.Insert(0, History[CurrentHistoryIndex]);
-					CurrentBufferIndex = Buffer.Length;
+					Buffer.AddRange(History[CurrentHistoryIndex]);
+					CurrentBufferIndex = Buffer.Count;
 				}
 				break;
 
@@ -312,25 +341,25 @@ public partial class InputField : Widget
 				if (CurrentHistoryIndex == -1)
 				{
 					Buffer.Clear();
-					Buffer.Insert(0, BufferBackup);
+					Buffer.AddRange(BufferBackup.EnumerateRunes());
 
-					if (Buffer.Length == 0)
+					if (Buffer.Count == 0)
 						CurrentBufferIndex = 0;
 					else
-						CurrentBufferIndex = Buffer.Length;
+						CurrentBufferIndex = Buffer.Count;
 
 					InHistoryMode = false;
 				}
 				else
 				{
 					Buffer.Clear();
-					Buffer.Insert(0, History[CurrentHistoryIndex]);
-					CurrentBufferIndex = Buffer.Length;
+					Buffer.AddRange(History[CurrentHistoryIndex]);
+					CurrentBufferIndex = Buffer.Count;
 				}
 				break;
 
 			case ConsoleKey.LeftArrow:
-				if ((cki.Modifiers & ConsoleModifiers.Control) != 0)
+				if (evt.Ctrl)
 				{
 					var ValidSnapPoints = SnapPoints.Where(p => p < CurrentBufferIndex);
 
@@ -347,7 +376,7 @@ public partial class InputField : Widget
 				break;
 
 			case ConsoleKey.RightArrow:
-				if ((cki.Modifiers & ConsoleModifiers.Control) != 0)
+				if (evt.Ctrl)
 				{
 					var ValidSnapPoints = SnapPoints.Where(p => p > CurrentBufferIndex);
 
@@ -364,7 +393,7 @@ public partial class InputField : Widget
 				break;
 
 			case ConsoleKey.Delete:
-				if ((cki.Modifiers & ConsoleModifiers.Control) != 0)
+				if (evt.Ctrl)
 				{
 					Clear();
 					break;
@@ -394,16 +423,23 @@ public partial class InputField : Widget
 				break;
 
 			default:
-				InsertChar(cki.KeyChar);
+				foreach (var r in evt.Text.EnumerateRunes())
+				{
+					InsertChar(r);
+
+					// Just padding to give emojis some breathing room
+					if (r.Utf16SequenceLength == 2)
+						InsertChar((Rune) ' ');
+				}
 				break;
 		}
 
-		if (OnCharInput is not null && OnCharInput(Buffer.ToString()))
+		if (OnCharInput is not null && OnCharInput(string.Concat(Buffer)))
 			RaiseInputEvent = true;
 
 		if (RaiseInputEvent)
 		{
-			string Result = Buffer.ToString();
+			string Result = string.Concat(Buffer);
 
 			OnInputReady?.Invoke(Result);
 
@@ -411,7 +447,7 @@ public partial class InputField : Widget
 				ReadLineResult = Result;
 
 			if (Result.Length > 0 && HistoryEnabled)
-				History.Add(Result);
+				History.Add([.. Buffer]);
 
 			if (ClearOnSubmit)
 			{
@@ -421,13 +457,14 @@ public partial class InputField : Widget
 		}
 
 		// Clear current tokens list
-		CurrentTokens.Clear();
+		//CurrentTokens.Clear();
 
 		// Clear cursor snap point list (Makes CTRL+LeftArrow/CTRL+RightArrow behavior work)
-		SnapPoints.Clear();
+		//SnapPoints.Clear();
 
+		/*
 		// Tokenize buffer
-		var tokens = Tokenize(Buffer.ToString());
+		var tokens = Tokenize(string.Concat(Buffer));
 
 		// Determine currently selected token
 		for (int i = 0; i < tokens.Length; i++)
@@ -458,36 +495,37 @@ public partial class InputField : Widget
 		}
 
 		// Add a cursor snap point at the end of the buffer
-		SnapPoints.Add(Buffer.Length);
+		SnapPoints.Add(Buffer.Count);
 
 		// Perform syntax highlighting via user-set rules if enabled
 		if (HighlightingEnabled && OnHighlight is not null)
 			OnHighlight(CurrentTokens);
+		*/
 	}
 
-	private void InsertChar(char c)
+	private void InsertChar(Rune r)
 	{
 		bool Valid = false;
 
 		switch (Filter)
 		{
 			case InputFilter.None:
-				Valid = char.IsLetterOrDigit(c) || char.IsPunctuation(c) || char.IsWhiteSpace(c) || char.IsSymbol(c);
+				Valid = Rune.IsLetterOrDigit(r) || Rune.IsPunctuation(r) || Rune.IsWhiteSpace(r) || Rune.IsSymbol(r);
 				break;
 
 			case InputFilter.Numerics:
-				Valid = char.IsDigit(c);
+				Valid = Rune.IsDigit(r);
 				break;
 
 			case InputFilter.NumericsWithDots:
-				Valid = char.IsDigit(c) || c == '.';
+				Valid = Rune.IsDigit(r) || r == (Rune) '.';
 				break;
 
 			case InputFilter.NumericsWithSingleDot:
 				if (Buffer.ToString().Contains('.'))
-					Valid = char.IsDigit(c);
+					Valid = Rune.IsDigit(r);
 				else
-					Valid = char.IsDigit(c) || c == '.';
+					Valid = Rune.IsDigit(r) || r == (Rune) '.';
 
 				break;
 		}
@@ -495,7 +533,7 @@ public partial class InputField : Widget
 		if (!Valid)
 			return;
 
-		Buffer.Insert(CurrentBufferIndex, c);
+		Buffer.Insert(CurrentBufferIndex, r);
 		CurrentBufferIndex++;
 	}
 
@@ -579,7 +617,7 @@ public partial class InputField : Widget
 
 	private void CursorToEnd()
 	{
-		CurrentBufferIndex = Buffer.Length;
+		CurrentBufferIndex = Buffer.Count;
 	}
 
 	private void CursorLeft()
@@ -592,7 +630,7 @@ public partial class InputField : Widget
 
 	private void CursorRight()
 	{
-		if (CurrentBufferIndex == Buffer.Length)
+		if (CurrentBufferIndex == Buffer.Count)
 			return;
 
 		CurrentBufferIndex++;
@@ -600,10 +638,10 @@ public partial class InputField : Widget
 
 	private void InverseBackspace()
 	{
-		if (CurrentBufferIndex == Buffer.Length)
+		if (CurrentBufferIndex == Buffer.Count)
 			return;
 
-		Buffer.Remove(CurrentBufferIndex, 1);
+		Buffer.RemoveAt(CurrentBufferIndex);
 	}
 
 	private void Backspace(bool Force = false)
@@ -613,7 +651,7 @@ public partial class InputField : Widget
 				return;
 
 		// Remove 1 character starting at the current buffer index
-		Buffer.Remove(CurrentBufferIndex - 1, 1);
+		Buffer.RemoveAt(CurrentBufferIndex - 1);
 		CursorLeft();
 	}
 
@@ -632,4 +670,9 @@ public partial class InputField : Widget
 		else
 			return UpperBound;
 	}
+}
+
+public static class StringExtensions
+{
+	public static int GetRuneCount(this string str) => str.EnumerateRunes().Count();
 }

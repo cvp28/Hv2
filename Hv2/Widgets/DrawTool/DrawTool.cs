@@ -1,6 +1,6 @@
 ﻿using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
 
 // Literally just a passthrough for direct access to the underlying renderer
 public class DrawTool : Widget

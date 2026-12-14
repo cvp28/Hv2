@@ -1,5 +1,5 @@
 ﻿
-namespace Hv2UI;
+namespace Hv2;
 
 /// <summary>
 /// A simple option type intended for Hv2, but designed with general use in mind

@@ -1,6 +1,7 @@
 ﻿using Cosmo;
+using Hv2.Input;
 
-namespace Hv2UI;
+namespace Hv2;
 
 public class SearchField<T> : Widget
 {
@@ -136,9 +137,12 @@ public class SearchField<T> : Widget
 		CurrentMessage = string.Empty;
 	}
 	
-	public override void OnInput(ConsoleKeyInfo cki)
+	public override void OnInput(InputEvent evt)
 	{
-		if (cki.Key == ConsoleKey.Tab)
+		if (evt.Type != InputEventType.Key)
+			return;
+
+		if (evt.Key == ConsoleKey.Tab)
 		{
 			// If we're currently searching or there are no results to select, ignore this key
 			if (Searching || !HasResults) return;
@@ -146,12 +150,10 @@ public class SearchField<T> : Widget
 			InputHasFocus = !InputHasFocus;
 		}
 		
-		if (cki.Key == ConsoleKey.Escape)
+		if (evt.Key == ConsoleKey.Escape)
 		{
 			if (InputHasFocus) ResetState(true);
 		}
-		
-		
 	}
 
 	public override void Draw(Renderer r)

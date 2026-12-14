@@ -1,36 +1,63 @@
-﻿using System.Diagnostics;
+﻿using System.Threading.Channels;
+using System.Diagnostics;
 using System.Collections.Concurrent;
 
 using Cosmo;
 
-namespace Hv2UI;
+namespace Hv2;
+using Input;
 
 public partial class Hv2App
 {
-	private Thread Hv2Worker;
-	
-	internal readonly ConcurrentQueue<ConsoleKeyInfo> InputBuffer = [];
-	
+	private readonly Thread Hv2Worker;
+
+    // If we're running directly in an interactive terminal, this terminal session should be used
+    // Else, if we're running in "headless" mode (input/output redirected), use streams below
+    private readonly VTTerminalSession TerminalSession;
+
+    private readonly VTInputParser InputParser;
+
+    /// <summary>
+    /// Denotes if the current app is running directly in an interactive terminal (not headless)
+    /// </summary>
+    public readonly bool IsInteractive;
+
+    //private readonly Channel<byte> InputStream;
+
+	internal readonly ConcurrentQueue<InputEvent> InputBuffer = [];
+
 	private void Hv2WorkerProc()
 	{
 		while (Running)
 		{
-			if (Console.KeyAvailable)
-				InputBuffer.Enqueue(Console.ReadKey(true));
+            //  if (InputStream.Reader.TryRead(out byte b))
+            //      InputParser.Feed(b);
 
-            HandleStatusMessages();
+            InputFunc(out var Buffer);
 
-			Console.CursorVisible = false;
+            if (Buffer is null)
+            {
+				Thread.Sleep(10);
+				continue;
+            }
 
-            UpdateDimensions(ref CurrentDimensions);
-            DimensionsHaveChanged = DimensionsAreDifferent(CurrentDimensions, LastDimensions);
-            LastDimensions = CurrentDimensions;
+            foreach (var b in Buffer)
+                InputParser.Feed(b);
+
+            // If we made it out of the previous loop with a pending escape, we'll assume the user pressed the Escape key
+            // I believe this is a safe assumption because other input types should come in as whole sequences that will be read continuously to their end
+            // If a single 0x1B sequence makes it to this point, it should be an authentic Escape keypress and not just a sequence being cutoff
+            if (InputParser.HasPendingEscape)
+                InputParser.FlushEscape();
+
+            while (InputParser.TryReadEvent(out var evt))
+                InputBuffer.Enqueue(evt);
 
             Thread.Sleep(10);
 		}
 	}
 
-    private bool DimensionsAreDifferent(Dimensions d, Dimensions d2)
+    private static bool DimensionsAreDifferent(Dimensions d, Dimensions d2)
     {
         bool WindowWidthChanged = d.WindowWidth != d2.WindowWidth;
         bool WindowHeightChanged = d.WindowHeight != d2.WindowHeight;
@@ -40,7 +67,7 @@ public partial class Hv2App
         return WindowWidthChanged || WindowHeightChanged || BufferWidthChanged || BufferHeightChanged;
     }
 
-    private void UpdateDimensions(ref Dimensions d)
+    private static void UpdateDimensions(ref Dimensions d)
     {
         d.WindowWidth = Console.WindowWidth;
         d.WindowHeight = Console.WindowHeight;
@@ -48,7 +75,7 @@ public partial class Hv2App
         d.BufferHeight = Console.BufferHeight;
     }
 
-    private ConcurrentQueue<StatusMessage> PendingStatusMessages = [];
+    private readonly ConcurrentQueue<StatusMessage> PendingStatusMessages = [];
 
     private StatusMessage CurrentStatusMessage;
     private long CurrentStatusMessageStartingTimestamp;
@@ -63,7 +90,7 @@ public partial class Hv2App
     {
         if (CurrentStatusMessage is null)
         {
-            if (!PendingStatusMessages.Any()) return;
+            if (PendingStatusMessages.IsEmpty) return;
 
             PendingStatusMessages.TryDequeue(out CurrentStatusMessage);
 

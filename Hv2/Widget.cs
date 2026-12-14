@@ -1,6 +1,7 @@
 ﻿using Cosmo;
+using Hv2.Input;
 
-namespace Hv2UI;
+namespace Hv2;
 
 public abstract partial class Widget
 {
@@ -13,7 +14,7 @@ public abstract partial class Widget
 
 	protected internal Hv2App Instance;
 
-	public Dictionary<ConsoleKey, Action<ConsoleKeyInfo>> KeyActions = [];
+	public Dictionary<InputEvent, Action<InputEvent>> KeyActions = [];
 
 	public virtual partial void OnFocused();
 	public virtual partial void OnDefocused();
@@ -30,10 +31,17 @@ public abstract partial class Widget
 
 	public virtual void Draw(Renderer r) { }
 
-	public virtual partial void OnInput(ConsoleKeyInfo cki);
+	public virtual partial void OnInput(InputEvent evt);
 
-	public virtual partial void OnInput(ConsoleKeyInfo cki)
+	public virtual partial void OnInput(InputEvent evt)
 	{
-		if (KeyActions.TryGetValue(cki.Key, out var action)) action(cki);
+		if (KeyActions.TryGetValue(evt, out var action)) 
+			action(evt);
 	}
+
+	/// <summary>
+	/// Receives input events from Hv2 regardless of focus state
+	/// </summary>
+	/// <param name="evt"></param>
+	public virtual void OnAllInput(InputEvent evt) { }
 }
