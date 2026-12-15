@@ -45,13 +45,13 @@ public class Button : Widget
 	{
 		if (Height == 1)
 		{
-			int InteriorWidth = Width - 2;
+			//int InteriorWidth = Width - 2;
 			int Padding = (Width - Label.Length) / 2;
 
 			string PaddingStr = new(' ', Padding);
 
-			r.WriteAt(X, Y, "[", PaddingStr, Label);
-			r.WriteAt(X + Width, Y, "]");
+			r.WriteAt(X, Y, "[", PaddingStr, Hovered ? Style.Bold | Style.Underlined : Style.None, Label);
+			r.WriteAt(X + Width - 1, Y, "]");
 		}
 		else
 		{

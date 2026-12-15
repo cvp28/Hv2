@@ -216,7 +216,7 @@ public class Menu : Widget
 		Options.Clear();
 	}
 
-	public void CenterTo(Dimensions d, int XOff = 0, int YOff = 0)
+	public void CenterTo(ConsoleDimensions d, int XOff = 0, int YOff = 0)
 	{
 		if (Options.Count == 0)
 			return;

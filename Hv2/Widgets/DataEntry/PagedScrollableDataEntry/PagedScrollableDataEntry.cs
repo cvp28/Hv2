@@ -6,12 +6,12 @@ namespace Hv2;
 
 using Input;
 
-public class PagedScrollableDataEntry : Widget
+public class PagedScrollableDataEntry(int X, int Y, int Height) : Widget
 {
-    public int X { get; set; }
-	public int Y { get; set; }
+	public int X { get; set; } = X;
+	public int Y { get; set; } = Y;
 
-	public int Height { get; set; }
+	public int Height { get; set; } = Height;
 
 	public Color24 SelectedForeground = new(255, 238, 140);
 	public Color24 SelectedBackground = Color24.Black;
@@ -23,11 +23,11 @@ public class PagedScrollableDataEntry : Widget
 
 	private int FieldOffsetAfterText => X + 1 + CurrentPage.GetVisibleFields().MaxBy(f => f.Text.Length).Text.Length + PaddingAmount;
 
-	private List<PageContainer> Pages;
+	private readonly List<PageContainer> Pages = [];
 	public PageContainer this[int Index] => Pages[Index];
     public PageContainer this[string ID] => Pages.FirstOrDefault(f => f.PageID == ID);
 
-	public int CurrentPageIndex { get; private set; }
+	public int CurrentPageIndex { get; private set; } = 0;
 	public PageContainer CurrentPage => this[CurrentPageIndex];
 
 	public DataEntryField CurrentField => CurrentPage.CurrentField;
@@ -36,38 +36,6 @@ public class PagedScrollableDataEntry : Widget
     /// Called whenever the user selects an option with the arrow keys. Receives current index and option text.
     /// </summary>
     public Action<string, DataEntryField> OnSelectionChange { get; set; }
-
-	public PagedScrollableDataEntry(int X, int Y, int Height)
-	{
-		this.X = X;
-		this.Y = Y;
-		this.Height = Height;
-
-		Pages = [];
-		CurrentPageIndex = 0;
-	}
-
-	private static JsonSerializerOptions SerializerOptions = new JsonSerializerOptions
-	{
-		IncludeFields = true,
-		WriteIndented = true
-	};
-
-	public void SerializeToFile(string Path)
-	{
-		using var f = File.Open(Path, FileMode.Create, FileAccess.Write, FileShare.Read);
-
-		JsonSerializer.Serialize(f, Pages, SerializerOptions);
-	}
-
-	public void LoadFromFile(string Path)
-	{
-        using var f = File.Open(Path, FileMode.Open);
-
-		Pages = JsonSerializer.Deserialize<List<PageContainer>>(f, SerializerOptions);
-
-		foreach (var page in Pages) page.AttachedInstance = this;
-    }
 
 	public override void Draw(Renderer r)
 	{
@@ -136,7 +104,7 @@ public class PagedScrollableDataEntry : Widget
 					int RenderX = PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1;
 
 					// very long very very silly line of code
-					string RenderText = lf.PaddingEnabled ? lf.CenteredByPadding(lf.Options[lf.SelectedOptionIndex], lf.Options.MaxBy(o => o.Length).Length + (PaddingAmount * 2)) : lf.Options[lf.SelectedOptionIndex];
+					string RenderText = lf.PaddingEnabled ? ListField.CenteredByPadding(lf.Options[lf.SelectedOptionIndex], lf.Options.MaxBy(o => o.Length).Length + (PaddingAmount * 2)) : lf.Options[lf.SelectedOptionIndex];
 					// this could easily be an if statement that's kind on the eyes
 					// but that would be too easy
 
@@ -156,6 +124,8 @@ public class PagedScrollableDataEntry : Widget
 						ccf.Type switch
 						{
 							ColorCodeType.RgbHex => "HEX",
+
+							_ or
 							ColorCodeType.RgbDec => "DEC"
 						},
 
@@ -172,6 +142,8 @@ public class PagedScrollableDataEntry : Widget
                         ccf.Type switch
                         {
                             ColorCodeType.RgbHex => ccf.R.ToString("X"),
+
+							_ or
                             ColorCodeType.RgbDec => ccf.R.ToString()
                         },
 
@@ -188,6 +160,8 @@ public class PagedScrollableDataEntry : Widget
                         ccf.Type switch
                         {
                             ColorCodeType.RgbHex => ccf.G.ToString("X"),
+
+							_ or
                             ColorCodeType.RgbDec => ccf.G.ToString()
                         },
 
@@ -204,6 +178,8 @@ public class PagedScrollableDataEntry : Widget
                         ccf.Type switch
                         {
                             ColorCodeType.RgbHex => ccf.B.ToString("X"),
+
+							_ or
                             ColorCodeType.RgbDec => ccf.B.ToString()
                         },
 
@@ -340,17 +316,19 @@ public class PagedScrollableDataEntry : Widget
 						break;
 
 					case BooleanCheckboxField bcf:
-                        bcf.Checked = evt.Key switch
-                        {
-                            ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar => !bcf.Checked
-                        };
+						bcf.Checked = evt.Key switch
+						{
+							ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar => !bcf.Checked,
+							_ => bcf.Checked
+						};
                         bcf.TryOnUpdate();
 						break;
 
 					case BooleanOptionField bof:
 						bof.Selected = evt.Key switch
 						{
-							ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar => !bof.Selected
+							ConsoleKey.LeftArrow or ConsoleKey.RightArrow or ConsoleKey.Spacebar => !bof.Selected,
+							_ => bof.Selected
 						};
 						bof.TryOnUpdate();
 						break;
@@ -510,7 +488,7 @@ public class PagedScrollableDataEntry : Widget
 
 	public void NextPage()
 	{
-		if (!Pages.Any()) return;
+		if (Pages.Count == 0) return;
 
 		if (CurrentPageIndex == Pages.Count - 1)
 			CurrentPageIndex = 0;
@@ -523,7 +501,7 @@ public class PagedScrollableDataEntry : Widget
 
 	public void PreviousPage()
 	{
-		if (!Pages.Any()) return;
+		if (Pages.Count == 0) return;
 
 		if (CurrentPageIndex == 0)
 			CurrentPageIndex = Pages.Count - 1;

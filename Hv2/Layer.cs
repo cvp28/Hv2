@@ -20,12 +20,18 @@ public abstract partial class Layer
 
 	protected internal Hv2App Instance;
 
-	public Layer()
-	{
+	protected Layer()
+	{ }
 
+	internal void InitializeWidgets()
+	{
+		InstantiateWidgets();
+		AddWidgetsInternal();
 	}
-	
-	public void AddWidgetsInternal()
+
+	protected abstract void InstantiateWidgets();
+
+	internal void AddWidgetsInternal()
 	{
 		var fields = GetType().GetFields(BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Instance).Where(p => p.IsDefined(typeof(WidgetAttribute))).ToArray();
 		

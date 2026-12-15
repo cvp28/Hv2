@@ -1,9 +1,9 @@
-﻿using System.Diagnostics;
-
-using Cosmo;
+﻿using Cosmo;
+using System.Diagnostics;
 
 namespace Hv2;
 using Input;
+using System.Collections.Concurrent;
 using System.IO.Pipelines;
 using System.Threading.Channels;
 
@@ -22,13 +22,9 @@ public partial class Hv2App
 
 		set
 		{
-			if (field is not null)
-				field.OnDefocused();
-
+			field?.OnDefocused();
 			field = value;
-
-			if (value is not null)
-				field.OnFocused();
+			field?.OnFocused();
 		}
 	}
 
@@ -50,8 +46,8 @@ public partial class Hv2App
 	public TimeSpan MainLoopElapsed { get; private set; }			// Measures MainLoop execution time
 	public TimeSpan FrameRateLimiterElapsed { get; private set; }    // Measures time spent sleeping (if FrameRateLimiter is enabled)
 
-	public delegate void InputDelegate(out byte[] Buffer);
-	private readonly InputDelegate InputFunc;
+	public delegate bool InputDelegate(out byte[] Buffer);
+	private readonly InputDelegate TryGetInput;
 
 	private Hv2App(int LayerCount, bool IsInteractive, int Width, int Height, InputDelegate InputDelegate, Renderer.OutputDelegate OutputDelegate)
 	{
@@ -64,14 +60,14 @@ public partial class Hv2App
 			Console.InputEncoding = System.Text.Encoding.UTF8;
 			Console.OutputEncoding = System.Text.Encoding.UTF8;
 
-			InputFunc = ReadFromStdin;
+			TryGetInput = ReadFromStdin;
 
 			Console.CursorVisible = false;
 			Renderer = new(Console.WindowWidth, Console.WindowHeight);
 		}
 		else
 		{
-			InputFunc = InputDelegate;
+			TryGetInput = InputDelegate;
 			Renderer = new(Width, Height, OutputDelegate);
 		}
 
@@ -115,19 +111,23 @@ public partial class Hv2App
 	public static Hv2App CreateHeadless(int Width, int Height, InputDelegate InputDelegate, Renderer.OutputDelegate OutputDelegate, int LayerCount = 3)
 		=> new(LayerCount, false, Width, Height, InputDelegate, OutputDelegate);
 
-	private void ReadFromStdin(out byte[] Buffer)
+	private const int StdinReadBufferSizeBytes = 4096;
+
+	private bool ReadFromStdin(out byte[] Buffer)
 	{
-		Span<byte> buf = stackalloc byte[4096];
+		Span<byte> buf = stackalloc byte[StdinReadBufferSizeBytes];
 		int read = Console.OpenStandardInput().Read(buf);
 
 		if (read == 0)
 		{
 			Buffer = null;
-			return;
+			return false;
 		}
 
 		Buffer = new byte[read];
 		buf[..read].CopyTo(Buffer);
+
+		return true;
 	}
 
 	public void Resize(int NewWidth, int NewHeight)
@@ -169,16 +169,14 @@ public partial class Hv2App
 		return (NewX, Y + OffY);
 	}
 
-	private Dimensions LastDimensions = new();
-	private Dimensions CurrentDimensions = new();
+	private ConsoleDimensions LastDimensions = new();
+	private ConsoleDimensions CurrentDimensions = new();
 
-	private bool DimensionsHaveChanged = false;
-
-    private void ResizeRoutine()
+    private static void ResizeRoutine()
     {
         Stopwatch ResizeTimer = new();
 
-        Dimensions LastDimensions = Dimensions.Current;
+        var LastDimensions = new ConsoleDimensions();
 
         ResizeTimer.Restart();
 
@@ -186,7 +184,7 @@ public partial class Hv2App
         {
             Console.CursorVisible = false;
 
-            var CurrentDimensions = Dimensions.Current;
+            var CurrentDimensions = new ConsoleDimensions();
 
             if (DimensionsAreDifferent(CurrentDimensions, LastDimensions))
                 ResizeTimer.Restart();
@@ -211,36 +209,46 @@ public partial class Hv2App
 
 			long MainLoopStartTicks = Stopwatch.GetTimestamp();
 
-			if (IsInteractive && DimensionsHaveChanged)
-				ResizeRoutine();
-
+			HandleConsoleDimensions();
 			HandleInput();
 			RenderLayers();
-
 			HandleStatusMessages();
 
-			if (lblCurrentStatusMessage.Visible)
-				lblCurrentStatusMessage.Draw(Renderer);
-
-			if (IsInteractive)
-			{
-				Console.CursorVisible = false;
-
-				UpdateDimensions(ref CurrentDimensions);
-				DimensionsHaveChanged = DimensionsAreDifferent(CurrentDimensions, LastDimensions);
-				LastDimensions = CurrentDimensions;
-			}
+			Renderer.Flush();
 
 			CurrentFPS++;
 			MainLoopElapsed = Stopwatch.GetElapsedTime(MainLoopStartTicks);
 
-			// Frame rate limiter
-			var FrameRateLimiterStartTicks = Stopwatch.GetTimestamp();
+			// Lazy frame limiter implementation but whatever
+			if (FrameRateLimiterEnabled) Thread.Sleep(10);
+		}
+	}
 
-			if (FrameRateLimiterEnabled) // TODO (Carson): Somehow make this better
-			{
-				Thread.Sleep(10);
-			}
+	private long LastDimensionsCheck = 0;
+
+	private static bool DimensionsAreDifferent(ConsoleDimensions d, ConsoleDimensions d2)
+	{
+		bool WindowWidthChanged = d.WindowWidth != d2.WindowWidth;
+		bool WindowHeightChanged = d.WindowHeight != d2.WindowHeight;
+		bool BufferWidthChanged = d.BufferWidth != d2.BufferWidth;
+		bool BufferHeightChanged = d.BufferHeight != d2.BufferHeight;
+
+		return WindowWidthChanged || WindowHeightChanged || BufferWidthChanged || BufferHeightChanged;
+	}
+
+	private void HandleConsoleDimensions()
+	{
+		if (IsInteractive && Stopwatch.GetElapsedTime(LastDimensionsCheck).TotalMilliseconds >= 250)
+		{
+			Console.CursorVisible = false;
+
+			CurrentDimensions = new();
+
+			if (DimensionsAreDifferent(CurrentDimensions, LastDimensions))
+				ResizeRoutine();
+
+			LastDimensions = CurrentDimensions;
+			LastDimensionsCheck = Stopwatch.GetTimestamp();
 		}
 	}
 
@@ -249,36 +257,36 @@ public partial class Hv2App
 		if (InputBuffer.IsEmpty)
 			return;
 
-		InputBuffer.TryDequeue(out var evt);
-
-		if (InputHooks.Count != 0)
-			foreach (var hook in InputHooks)
-				if (!hook(evt)) return;
-
-		foreach (var l in ActiveLayers)
+		// Process as many input events as are available in this frame to keep things responsive when frame rate is limited
+		while (InputBuffer.TryDequeue(out var evt))
 		{
-			if (l is not null)
-				foreach (var w in l.Widgets)
-					w.OnAllInput(evt);
+			if (InputHooks.Count != 0)
+				foreach (var hook in InputHooks)
+					if (!hook(evt)) return;
 
-			if (l is not null && l.KeyActions.TryGetValue(evt, out var LayerKeyAction))
+			foreach (var l in ActiveLayers)
 			{
-				if (!LayerKeyAction(evt)) return;
-				else break;
+				if (l is not null)
+					foreach (var w in l.Widgets)
+						w.OnAllInput(evt);
+
+				if (l is not null && l.KeyActions.TryGetValue(evt, out var LayerKeyAction))
+				{
+					if (!LayerKeyAction(evt)) return;
+					else break;
+				}
+			}
+
+			// Global KeyActions take precedence before focused widgets
+			if (GlobalKeyActions.TryGetValue(evt, out var GlobalKeyAction))
+			{
+				if (!GlobalKeyAction(evt)) return;
+			}
+			else
+			{
+				FocusedWidget?.OnInput(evt);
 			}
 		}
-
-		// Global KeyActions take precedence before focused widgets
-		if (GlobalKeyActions.TryGetValue(evt, out var GlobalKeyAction))
-		{
-			if (!GlobalKeyAction(evt)) return;
-		}
-		else
-		{
-			FocusedWidget?.OnInput(evt);
-		}
-
-
 	}
 
 	private void RenderLayers()
@@ -290,17 +298,75 @@ public partial class Hv2App
 			if (l is not null)
 				foreach (var w in l.Widgets)
 					if (w.Visible) w.Draw(Renderer);
-
-		Renderer.Flush();
 	}
 
-    public void AddLayer(string ID, Layer p)
+	private readonly ConcurrentQueue<StatusMessage> PendingStatusMessages = [];
+
+	private StatusMessage CurrentStatusMessage;
+	private long CurrentStatusMessageStartingTimestamp;
+	private readonly Label lblCurrentStatusMessage = new(0, 0, string.Empty) { Visible = false };     // We just use a label internally to display status messages
+
+	public TimeSpan StatusMessageFlashInterval = TimeSpan.FromSeconds(0.5);
+
+	private long StatusMessageLastFlash;
+	private bool FlashToggle = false;
+
+	private void HandleStatusMessages()
+	{
+		if (CurrentStatusMessage is null)
+		{
+			if (PendingStatusMessages.IsEmpty) return;
+
+			PendingStatusMessages.TryDequeue(out CurrentStatusMessage);
+
+			lblCurrentStatusMessage.Text = CurrentStatusMessage.Message;
+			lblCurrentStatusMessage.Foreground = CurrentStatusMessage.Foreground;
+			lblCurrentStatusMessage.Background = CurrentStatusMessage.Background;
+
+			lblCurrentStatusMessage.X = (Renderer.Width / 2) - (CurrentStatusMessage.Message.Length / 2);
+			lblCurrentStatusMessage.Y = Renderer.Width / 2;
+
+			lblCurrentStatusMessage.Visible = true;
+
+			CurrentStatusMessageStartingTimestamp = Stopwatch.GetTimestamp();
+			StatusMessageLastFlash = CurrentStatusMessageStartingTimestamp;
+		}
+		else
+		{
+			var StatusMessageElapsed = Stopwatch.GetElapsedTime(CurrentStatusMessageStartingTimestamp);
+
+			if (CurrentStatusMessage.Flashing)
+			{
+				var LastFlashElapsed = Stopwatch.GetElapsedTime(StatusMessageLastFlash);
+
+				if (LastFlashElapsed >= StatusMessageFlashInterval)
+				{
+					FlashToggle = !FlashToggle;
+					StatusMessageLastFlash = Stopwatch.GetTimestamp();
+				}
+
+				lblCurrentStatusMessage.Foreground = FlashToggle ? Color24.White : CurrentStatusMessage.Foreground;
+			}
+
+			if (StatusMessageElapsed >= CurrentStatusMessage.Time) EndCurrentStatusMessage();
+		}
+
+		if (lblCurrentStatusMessage.Visible)
+			lblCurrentStatusMessage.Draw(Renderer);
+	}
+
+	public void AddLayer<T>(string ID) where T : Layer, new()
     {
         if (ID == "")
             throw new Exception("ID cannot be empty");
 
-		p.Instance = this;
-        Layers.Add(ID, p);
+		if (Layers.ContainsKey(ID))
+			throw new Exception($"A layer with ID '{ID}' has already been added");
+
+		T NewLayer = new() { Instance = this };
+		NewLayer.InitializeWidgets();
+
+        Layers.Add(ID, NewLayer);
     }
 
     /// <summary>

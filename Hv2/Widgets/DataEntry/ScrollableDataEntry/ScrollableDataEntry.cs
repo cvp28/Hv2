@@ -5,12 +5,12 @@ namespace Hv2;
 
 using Input;
 
-public class ScrollableDataEntry : Widget
+public class ScrollableDataEntry(int X, int Y, int Height) : Widget
 {
-    public int X { get; set; }
-	public int Y { get; set; }
+	public int X { get; set; } = X;
+	public int Y { get; set; } = Y;
 
-	public int Height { get; set; }
+	public int Height { get; set; } = Height;
 
 	public Color24 SelectedForeground = new(255, 238, 140);
 	public Color24 SelectedBackground = Color24.Black;
@@ -30,7 +30,7 @@ public class ScrollableDataEntry : Widget
 		}
 	}
 
-	public List<DataEntryField> Fields;
+	public readonly List<DataEntryField> Fields = [];
 
 	private DataEntryField[] GetVisibleFields() => [.. Fields.Where(f => {
 
@@ -84,44 +84,12 @@ public class ScrollableDataEntry : Widget
 		}
 	}
 
-    public int SelectedFieldIndex { get; internal set; }
+	public int SelectedFieldIndex { get; internal set; } = 0;
 
-    /// <summary>
-    /// Called whenever the user selects an option with the arrow keys. Receives current index and option text.
-    /// </summary>
-    public Action<string, DataEntryField> OnSelectionChange { get; set; }
-
-	public ScrollableDataEntry(int X, int Y, int Height)
-	{
-		this.X = X;
-		this.Y = Y;
-		this.Height = Height;
-
-		SelectedFieldIndex = 0;
-
-		Fields = new();
-	}
-
-	public void SerializeFieldsToFile(string Path)
-	{
-		using var f = File.Open(Path, FileMode.Create, FileAccess.Write, FileShare.Read);
-
-		var options = new JsonSerializerOptions();
-		options.IncludeFields = true;
-		options.WriteIndented = true;
-
-		JsonSerializer.Serialize(f, Fields, options);
-	}
-
-	public void LoadFieldsFromFile(string Path)
-	{
-        using var f = File.Open(Path, FileMode.Open);
-
-        var options = new JsonSerializerOptions();
-        options.IncludeFields = true;
-
-        Fields = JsonSerializer.Deserialize<List<DataEntryField>>(f, options);
-    }
+	/// <summary>
+	/// Called whenever the user selects an option with the arrow keys. Receives current index and option text.
+	/// </summary>
+	public Action<string, DataEntryField> OnSelectionChange { get; set; }
 
 	public override void Draw(Renderer r)
 	{
@@ -187,7 +155,7 @@ public class ScrollableDataEntry : Widget
 					int RenderX = PaddingEnabled ? FieldOffsetAfterText : X + vf[i].Text.Length + 1;
 
 					// very long very very silly line of code
-					string RenderText = lf.PaddingEnabled ? lf.CenteredByPadding(lf.Options[lf.SelectedOptionIndex], lf.Options.MaxBy(o => o.Length).Length + (PaddingAmount * 2)) : lf.Options[lf.SelectedOptionIndex];
+					string RenderText = lf.PaddingEnabled ? ListField.CenteredByPadding(lf.Options[lf.SelectedOptionIndex], lf.Options.MaxBy(o => o.Length).Length + (PaddingAmount * 2)) : lf.Options[lf.SelectedOptionIndex];
 					// this could easily be an if statement that's kind on the eyes
 					// but that would be too easy
 
@@ -207,6 +175,8 @@ public class ScrollableDataEntry : Widget
 						ccf.Type switch
 						{
 							ColorCodeType.RgbHex => "HEX",
+
+							_ or
 							ColorCodeType.RgbDec => "DEC"
 						},
 
@@ -223,7 +193,9 @@ public class ScrollableDataEntry : Widget
                         ccf.Type switch
                         {
                             ColorCodeType.RgbHex => ccf.R.ToString("X"),
-                            ColorCodeType.RgbDec => ccf.R.ToString()
+
+							_ or
+							ColorCodeType.RgbDec => ccf.R.ToString()
                         },
 
                         Color24.White,
@@ -239,7 +211,9 @@ public class ScrollableDataEntry : Widget
                         ccf.Type switch
                         {
                             ColorCodeType.RgbHex => ccf.G.ToString("X"),
-                            ColorCodeType.RgbDec => ccf.G.ToString()
+
+							_ or
+							ColorCodeType.RgbDec => ccf.G.ToString()
                         },
 
                         Color24.White,
@@ -255,7 +229,9 @@ public class ScrollableDataEntry : Widget
                         ccf.Type switch
                         {
                             ColorCodeType.RgbHex => ccf.B.ToString("X"),
-                            ColorCodeType.RgbDec => ccf.B.ToString()
+
+							_ or
+							ColorCodeType.RgbDec => ccf.B.ToString()
                         },
 
                         Color24.White,

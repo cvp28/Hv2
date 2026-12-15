@@ -43,10 +43,10 @@ public sealed partial class VTTerminalSession : IDisposable
 
 	private static int s_activeSession;
 
-	private readonly object _disposeLock = new();
+	private readonly Lock _disposeLock = new();
 	private readonly VTTerminalOptions _options;
 
-	private readonly List<Exception> _restorationErrors = new();
+	private readonly List<Exception> _restorationErrors = [];
 	private readonly IReadOnlyList<Exception> _restorationErrorsView;
 
 	private IntPtr _windowsInput;
@@ -59,11 +59,9 @@ public sealed partial class VTTerminalSession : IDisposable
 
 	private uint _savedInputMode;
 	private uint _savedOutputMode;
-	private uint _savedInputCodePage;
 
 	private bool _inputModeTouched;
 	private bool _outputModeTouched;
-	private bool _inputCodePageTouched;
 
 	private string _sttyPath;
 	private string _savedUnixSettings;
@@ -308,7 +306,7 @@ public sealed partial class VTTerminalSession : IDisposable
 		 + Esc + "[?1004l"
 		 + Esc + "[?2004l";
 
-	private void WriteControl(string sequence)
+	private static void WriteControl(string sequence)
 	{
 		// All sequences emitted by this class are ASCII.
 		byte[] bytes = System.Text.Encoding.ASCII.GetBytes(sequence);
@@ -434,15 +432,6 @@ public sealed partial class VTTerminalSession : IDisposable
 					_unixSettingsTouched = false;
 				}
 
-				if (_inputCodePageTouched)
-				{
-					Attempt(() => CheckWindows(
-						Native.SetConsoleCP(_savedInputCodePage),
-						"Restore console input code page"));
-
-					_inputCodePageTouched = false;
-				}
-
 				if (_inputModeTouched)
 				{
 					Attempt(() => CheckWindows(Native.SetConsoleMode(_windowsInput, _savedInputMode),
@@ -486,18 +475,6 @@ public sealed partial class VTTerminalSession : IDisposable
 	{
 		// Best effort only. Explicit disposal is the primary cleanup path.
 		Dispose();
-	}
-
-	private void ThrowIfDisposed()
-	{
-		if (_disposed)
-			throw new ObjectDisposedException(nameof(VTTerminalSession));
-	}
-
-	private static void CheckWindowsHandle(IntPtr handle, string description)
-	{
-		if (handle == IntPtr.Zero || handle == -1)
-			throw new IOException($"No valid console handle for {description}.");
 	}
 
 	private static void CheckWindows(bool Result, string Operation)

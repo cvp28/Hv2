@@ -218,10 +218,8 @@ public class ListField : DataEntryField
 		{ }
 	}
 
-    internal string CenteredByPadding(string StringToCenter, int TotalLength)
-	{
-		return StringToCenter.PadLeft( ((TotalLength - StringToCenter.Length) / 2) + StringToCenter.Length).PadRight(TotalLength);
-	}
+    internal static string CenteredByPadding(string StringToCenter, int TotalLength)
+        => StringToCenter.PadLeft( ((TotalLength - StringToCenter.Length) / 2) + StringToCenter.Length).PadRight(TotalLength);
 
     public override void Reset()
     {
