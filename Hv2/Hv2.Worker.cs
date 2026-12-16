@@ -26,6 +26,9 @@ public partial class Hv2App
 
 	private void Hv2WorkerProc()
 	{
+        // In case there are multiple Hv2 instances in a process
+        Thread.CurrentThread.Name = "Hv2 Worker " + Environment.CurrentManagedThreadId;
+
 		while (Running)
 		{
             if (!TryGetInput(out var Buffer))

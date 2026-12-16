@@ -1,7 +1,7 @@
 ﻿using Cosmo;
 using Hv2.Input;
 
-namespace Hv2;
+namespace Hv2.Widgets;
 
 public class SearchField<T> : Widget
 {

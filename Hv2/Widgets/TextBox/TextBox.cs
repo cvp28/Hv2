@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 
 using Cosmo;
 
-namespace Hv2;
+namespace Hv2.Widgets;
 
 public class TextBox : Widget
 {
@@ -78,11 +78,11 @@ public class TextBox : Widget
 	public bool ScrollbarVisible { get; set; }
 
 	private int TotalCells => Width * (Height + ScrollbackLines);
-	private int ScrollbackLines;
+	private readonly int ScrollbackLines;
 
-	private List<Pixel> ScreenBuffer;
+	private readonly List<Pixel> ScreenBuffer;
 
-	private List<TextBoxModifyAction> ModifyHistory;
+	private readonly List<TextBoxModifyAction> ModifyHistory;
 
 	private int ScreenBufferSize => Width * (Height + ScrollbackLines);
 
@@ -92,8 +92,8 @@ public class TextBox : Widget
 	private FileStream LogStream;
 	private StreamWriter LogStreamWriter;
 
-	private readonly object ScreenBufferLock = new();
-	private Stopwatch CursorTimer = new();
+	private readonly Lock ScreenBufferLock = new();
+	private readonly Stopwatch CursorTimer = new();
 
 	public TextBox(int X, int Y, int Width, int Height, int ScrollbackSize = 150)
 	{
@@ -106,10 +106,10 @@ public class TextBox : Widget
 
 		// Create screen buffer with maximum amount of memory reserved but it will rarely ever actually be this size
 		// Should make indexes easier to work with and translate between the widget and the renderer
-		ScreenBuffer = new(ScreenBufferSize);
+		ScreenBuffer = [with(ScreenBufferSize)];
 
 		// Initalize ModifyHistory
-		ModifyHistory = new(250);      // Arbitrary 1000 count before resizing - I figure that's a good amount of modifications to have before resizing I guess
+		ModifyHistory = [with(250)];      // Arbitrary 250 count before resizing - I figure that's a good amount of modifications to have before resizing I guess
 
 		// Clear the main screen buffer
 		Clear();
@@ -189,7 +189,7 @@ public class TextBox : Widget
 
 	}
 
-	private double Remap(double value, double from1, double to1, double from2, double to2) => (value - from1) / (to1 - from1) * (to2 - from2) + from2;
+	private static double Remap(double value, double from1, double to1, double from2, double to2) => (value - from1) / (to1 - from1) * (to2 - from2) + from2;
 
 	// Can be used to manually override the blinking cursor and ensure that the cursor is visible at any given moment
 	public void EnsureCursorVisible()
@@ -380,16 +380,14 @@ public class TextBox : Widget
 	{
 		DoLogging = true;
 
-		if (LogStream is not null)
-			LogStream.Dispose();
-
-		if (LogStreamWriter is not null)
-			LogStreamWriter.Dispose();
+		LogStream?.Dispose();
+		LogStreamWriter?.Dispose();
 
 		LogStream = File.Open(Path, FileMode.Create, FileAccess.Write, FileShare.ReadWrite);
-		LogStreamWriter = new(LogStream);
-
-		LogStreamWriter.AutoFlush = true;
+		LogStreamWriter = new(LogStream)
+		{
+			AutoFlush = true
+		};
 	}
 
 	public void DisableLogFile()

@@ -1,6 +1,6 @@
 ﻿
 
-namespace Hv2;
+namespace Hv2.Widgets;
 
 public enum Alignment
 {

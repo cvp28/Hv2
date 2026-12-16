@@ -3,7 +3,7 @@ using System.Diagnostics;
 
 using Cosmo;
 
-namespace Hv2;
+namespace Hv2.Widgets;
 using Input;
 
 public class ScrollableMenu : Widget

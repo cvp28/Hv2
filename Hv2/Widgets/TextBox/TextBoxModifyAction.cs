@@ -2,7 +2,7 @@
 
 using Cosmo;
 
-namespace Hv2;
+namespace Hv2.Widgets;
 
 internal struct TextBoxModifyAction
 {

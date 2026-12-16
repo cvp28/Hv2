@@ -1,7 +1,7 @@
 ﻿
 using Cosmo;
 
-namespace Hv2;
+namespace Hv2.Widgets;
 using Input;
 
 public enum CalendarView

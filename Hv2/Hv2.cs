@@ -1,11 +1,13 @@
-﻿using Cosmo;
-using System.Diagnostics;
+﻿using System.Diagnostics;
+using System.Collections.Concurrent;
+
+using Cosmo;
 
 namespace Hv2;
+
 using Input;
-using System.Collections.Concurrent;
-using System.IO.Pipelines;
-using System.Threading.Channels;
+using System.Collections.Frozen;
+using Widgets;
 
 public partial class Hv2App
 {
@@ -77,6 +79,20 @@ public partial class Hv2App
 		InputHooks = [];
 
 		ActiveLayers = new Layer[LayerCount];
+
+		DispatchQueue = FrozenDictionary.Create<DispatchPoint, ConcurrentQueue<Action>>([
+			new(DispatchPoint.BeforeSizing, new()),
+			new(DispatchPoint.AfterSizing, new()),
+
+			new(DispatchPoint.BeforeInput, new()),
+			new(DispatchPoint.AfterInput, new()),
+
+			new(DispatchPoint.BeforeRendering, new()),
+			new(DispatchPoint.AfterRendering, new()),
+
+			new(DispatchPoint.BeforeStatusMessages, new()),
+			new(DispatchPoint.AfterStatusMessages, new())
+		]);
 
 		Hv2Worker = new(Hv2WorkerProc)
 		{
@@ -238,6 +254,8 @@ public partial class Hv2App
 
 	private void HandleConsoleDimensions()
 	{
+		EmptyDispatchQueue(DispatchPoint.BeforeSizing);
+
 		if (IsInteractive && Stopwatch.GetElapsedTime(LastDimensionsCheck).TotalMilliseconds >= 250)
 		{
 			Console.CursorVisible = false;
@@ -250,10 +268,14 @@ public partial class Hv2App
 			LastDimensions = CurrentDimensions;
 			LastDimensionsCheck = Stopwatch.GetTimestamp();
 		}
+
+		EmptyDispatchQueue(DispatchPoint.AfterSizing);
 	}
 
 	private void HandleInput()
 	{
+		EmptyDispatchQueue(DispatchPoint.BeforeInput);
+
 		if (InputBuffer.IsEmpty)
 			return;
 
@@ -287,10 +309,14 @@ public partial class Hv2App
 				FocusedWidget?.OnInput(evt);
 			}
 		}
+
+		EmptyDispatchQueue(DispatchPoint.AfterInput);
 	}
 
 	private void RenderLayers()
 	{
+		EmptyDispatchQueue(DispatchPoint.BeforeRendering);
+
 		// I wish I had a way to go down
 		// The humble staircase:
 
@@ -298,6 +324,8 @@ public partial class Hv2App
 			if (l is not null)
 				foreach (var w in l.Widgets)
 					if (w.Visible) w.Draw(Renderer);
+
+		EmptyDispatchQueue(DispatchPoint.AfterRendering);
 	}
 
 	private readonly ConcurrentQueue<StatusMessage> PendingStatusMessages = [];
@@ -313,6 +341,8 @@ public partial class Hv2App
 
 	private void HandleStatusMessages()
 	{
+		EmptyDispatchQueue(DispatchPoint.BeforeStatusMessages);
+
 		if (CurrentStatusMessage is null)
 		{
 			if (PendingStatusMessages.IsEmpty) return;
@@ -353,7 +383,23 @@ public partial class Hv2App
 
 		if (lblCurrentStatusMessage.Visible)
 			lblCurrentStatusMessage.Draw(Renderer);
+
+		EmptyDispatchQueue(DispatchPoint.AfterStatusMessages);
 	}
+
+	// Somewhere a CPU cache just burst into flames
+	private readonly FrozenDictionary<DispatchPoint, ConcurrentQueue<Action>> DispatchQueue = [];
+
+	private void EmptyDispatchQueue(DispatchPoint When)
+	{
+		var Queue = DispatchQueue[When];
+
+		while (Queue.TryDequeue(out var Action))
+			Action();
+	}
+
+	public void Dispatch(Action Action, DispatchPoint When = DispatchPoint.BeforeSizing)
+		=> DispatchQueue[When].Enqueue(Action);
 
 	public void AddLayer<T>(string ID) where T : Layer, new()
     {
