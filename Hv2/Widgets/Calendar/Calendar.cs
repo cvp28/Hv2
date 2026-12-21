@@ -35,7 +35,7 @@ public class Calendar : Widget
         
     }
 
-    public override void Draw(Renderer r)
+    public override void Draw(RendererBase r)
     {
         switch (View)
         {
@@ -59,7 +59,7 @@ public class Calendar : Widget
 
     private static char[] DayNumerals = ['①', '②', '③', '④', '⑤', '⑥',	'⑦', '⑧', '⑨', '⑩', '⑪', '⑫', '⑬', '⑭', '⑮', '⑯', '⑰', '⑱', '⑲', '⑳', '㉑', '㉒', '㉓', '㉔', '㉕', '㉖', '㉗', '㉘', '㉙', '㉚', '㉛'];
 
-    private void DrawWeekByDay(Renderer r)
+    private void DrawWeekByDay(RendererBase r)
     {
         for (int i = 0; i < DayNumerals.Length; i++)
         {
@@ -67,17 +67,17 @@ public class Calendar : Widget
         }
     }
 
-    private void DrawMonthByDay(Renderer r)
+    private void DrawMonthByDay(RendererBase r)
     {
 
     }
 
-    private void DrawMonthByWeek(Renderer r)
+    private void DrawMonthByWeek(RendererBase r)
     {
 
     }
 
-    private void DrawYearByMonth(Renderer r)
+    private void DrawYearByMonth(RendererBase r)
     {
 
     }

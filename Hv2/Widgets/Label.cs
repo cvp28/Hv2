@@ -20,7 +20,7 @@ public class Label(int X, int Y, string Text, Color24 Foreground, Color24 Backgr
 	public Label(int X, int Y, string Text, Color24 Foreground, Color24 Background) : this(X, Y, Text, Foreground, Background, Style.None) { }
 	#endregion
 
-	public override void Draw(Renderer r)
+	public override void Draw(RendererBase r)
 	{
 		r.WriteAt(X, Y, Text, Foreground, Background, Style);
 	}

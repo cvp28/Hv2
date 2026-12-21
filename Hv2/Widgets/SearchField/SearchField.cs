@@ -156,7 +156,7 @@ public class SearchField<T> : Widget
 		}
 	}
 
-	public override void Draw(Renderer r)
+	public override void Draw(RendererBase r)
 	{
 		Input.CursorVisible = InputHasFocus;
 		Menu.DoStyle = !InputHasFocus;

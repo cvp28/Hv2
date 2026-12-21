@@ -87,7 +87,7 @@ public class ScrollableMenu : Widget
     public override void OnFocused() => DoStyle = true;
     public override void OnDefocused() => DoStyle = false;
 
-    public override void Draw(Renderer r)
+    public override void Draw(RendererBase r)
 	{
 		switch (TextAlignment)
 		{
@@ -164,7 +164,7 @@ public class ScrollableMenu : Widget
 		return await SubmitTask;
 	}
 	
-	void DrawLeftAligned(Renderer r)
+	void DrawLeftAligned(RendererBase r)
 		{
 			int CurrentYOff = 0;
 			int DrawCount = Options.Count > Height ? Height : Options.Count;
@@ -180,7 +180,7 @@ public class ScrollableMenu : Widget
 			}
 		}
 
-	void DrawCenterAligned(Renderer r)
+	void DrawCenterAligned(RendererBase r)
 	{
 		int CurrentYOff = 0;
 		int LongestOptionLength = Options.Max(op => op.Text.Length);
@@ -199,7 +199,7 @@ public class ScrollableMenu : Widget
 		}
 	}
 
-	void DrawStyledOption(int X, int Y, MenuOption Option, Renderer r)
+	void DrawStyledOption(int X, int Y, MenuOption Option, RendererBase r)
 	{
 		switch (SelectedOptionStyle)
 		{

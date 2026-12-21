@@ -1,6 +1,4 @@
-﻿using System.Drawing;
-
-using Cosmo;
+﻿using Cosmo;
 
 namespace Hv2.Widgets;
 using Input;
@@ -8,63 +6,45 @@ using Input;
 /// <summary>
 /// Supports mouse input
 /// </summary>
-public class Button : Widget
+public class Checkbox : Widget
 {
 	public int X { get; set { if (value >= 0) field = value; } }
 	public int Y { get; set { if (value >= 0) field = value; } }
 
-	public int Width { get; set { if (value > Label.Length + 2) field = value; } }
-	public int Height { get; set { if (value > 0) field = value; } }
-
-	/// <summary>
-	/// Fire attached event on button press if true, button release if false
-	/// </summary>
-	public bool FireOnPress { get; set; } = true;
-
-	private Rectangle Bounds => new(X, Y, Width, Height);
-
 	public string Label { get; set { if (value is not null) field = value; } }
-	public Action OnLeftClick { get; set { if (value is not null) field = value; } }
-	public Action OnRightClick { get; set { if (value is not null) field = value; } }
+
+	public Action<bool> OnChanged { get; set { if (value is not null) field = value; } }
+
+	public string CheckedText { get; set; } = "🗹";
+	public string UncheckedText { get; set; } = "☐";
 
 	private bool Hovered = false;
+	public bool Checked = false;
 
-	public Button(int X, int Y, int Width, int Height, string Label, Action OnLeftClick = null, Action OnRightClick = null)
+	public Color24 RegularForeground = Color24.White, HoveredForeground = Color24.White, CheckedForeground = Color24.White;
+	public Color24 RegularBackground = Color24.Black, HoveredBackground = Color24.Black, CheckedBackground = Color24.Black;
+
+	public Style RegularStyle = Style.None, CheckedStyle = Style.None;
+	public Style HoveredStyle = Style.Bold;
+
+	public Checkbox(int X, int Y, string Label, bool Checked = false, Action<bool> OnChanged = null)
 	{
 		this.X = X;
 		this.Y = Y;
 
+		this.Checked = Checked;
+
 		this.Label = Label;
-
-		this.Width = Width;
-		this.Height = Height;
-
-
-		this.OnLeftClick = OnLeftClick;
-		this.OnRightClick = OnRightClick;
+		this.OnChanged = OnChanged;
 	}
 
-	public override void Draw(Renderer r)
+	public override void Draw(RendererBase r)
 	{
-		if (Height == 1)
-		{
-			//int InteriorWidth = Width - 2;
-			int Padding = (Width - Label.Length) / 2;
+		Color24 Foreground = Hovered ? HoveredForeground : Checked ? CheckedForeground : RegularForeground;
+		Color24 Background = Hovered ? HoveredBackground : Checked ? CheckedBackground : RegularBackground;
+		Style Style = Hovered ? HoveredStyle : Checked ? CheckedStyle : RegularStyle;
 
-			string PaddingStr = new(' ', Padding);
-
-			r.WriteAt(X, Y, "[", PaddingStr, Hovered ? Style.Bold | Style.Underlined : Style.None, Label);
-			r.WriteAt(X + Width - 1, Y, "]");
-		}
-		else
-		{
-			r.DrawBox(X, Y, Width, Height);
-
-			int OffsetX = Width / 2 - Label.Length / 2;
-			int OffsetY = Height / 2;
-
-			r.WriteAt(X + OffsetX, Y + OffsetY, Label, Color24.White, Color24.Black, Hovered ? Style.Bold | Style.Underlined : Style.None);
-		}	
+		r.WriteAt(X, Y, Label + (Checked ? CheckedText : UncheckedText), Foreground, Background, Style);
 	}
 
 	public override void OnAllInput(InputEvent evt)
@@ -77,22 +57,18 @@ public class Button : Widget
 		if (!Hovered)
 			return;
 
-		switch (evt.MouseAction)
-		{
-			case MouseAction.Press:
-			case MouseAction.Release:
-				if (evt.MouseAction == (FireOnPress ? MouseAction.Release : MouseAction.Press))
-					break;
+		if (evt.MouseAction != MouseAction.Press)
+			return;
 
-				// handle click event
-				if (evt.MouseButton == MouseButton.Left && OnLeftClick is not null)
-					OnLeftClick();
-
-				else if (evt.MouseButton == MouseButton.Right && OnRightClick is not null)
-					OnRightClick();
-				break;
-		}
+		Checked = !Checked;
+		OnChanged(Checked);
 	}
 
-	private bool HasMouse(int MouseX, int MouseY) => Bounds.Contains(MouseX, MouseY);
+	private bool HasMouse(int MouseX, int MouseY)
+	{
+		bool XContains = MouseX >= X && MouseX <= X + Label.Length + 1 + (Checked ? CheckedText.Length : UncheckedText.Length);
+		bool YContains = MouseY == Y;
+
+		return XContains && YContains;
+	}
 }

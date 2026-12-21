@@ -29,7 +29,7 @@ public abstract partial class Widget
         if (!EnableFocusChangeEvents) return;
     }
 
-	public virtual void Draw(Renderer r) { }
+	public virtual void Draw(RendererBase r) { }
 
 	public virtual partial void OnInput(InputEvent evt);
 

@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 using Cosmo;
+using System.Drawing;
+using Hv2.Input;
 
 namespace Hv2.Widgets;
 
@@ -95,12 +97,16 @@ public class TextBox : Widget
 	private readonly Lock ScreenBufferLock = new();
 	private readonly Stopwatch CursorTimer = new();
 
+	private Rectangle Bounds;
+
 	public TextBox(int X, int Y, int Width, int Height, int ScrollbackSize = 150)
 	{
 		this.X = X;
 		this.Y = Y;
 		this.Width = Width;
 		this.Height = Height;
+
+		Bounds = new(X, Y, Width + 2, Height + 2);
 
 		ScrollbackLines = ScrollbackSize + 1;
 
@@ -137,12 +143,12 @@ public class TextBox : Widget
 
 		});
 
-		ScrollbarColor = new Color24(128, 128, 128);	// Equivalent to "DarkGray" from Haven
+		ScrollbarColor = Color24.DarkGray;	// Equivalent to "DarkGray" from Haven
 		ScrollbarVisible = true;
 		DoLogging = false;
 	}
 
-	public override void Draw(Renderer r)
+	public override void Draw(RendererBase r)
 	{
 		if (Height <= 0 || Width <= 0) return;
 
@@ -178,15 +184,28 @@ public class TextBox : Widget
 					Style.None
 				);
 			}
-
-			// Draw cursor
-			//	if (IsCursorInView() && CursorVisible && DoCursor)
-			//	{
-			//	
-			//		RenderContext.VTDrawChar(CellUnderCursor.RenderingCharacter);
-			//	}
 		}
 
+	}
+
+	public override void OnAllInput(InputEvent evt)
+	{
+		if (evt.Type != InputEventType.Mouse)
+			return;
+
+		if (!Bounds.Contains(evt.MouseX - 1, evt.MouseY - 1))
+			return;
+
+		switch (evt.MouseAction)
+		{
+			case MouseAction.ScrollUp:
+				ScrollViewUp();
+				break;
+
+			case MouseAction.ScrollDown:
+				ScrollViewDown();
+				break;
+		}
 	}
 
 	private static double Remap(double value, double from1, double to1, double from2, double to2) => (value - from1) / (to1 - from1) * (to2 - from2) + from2;

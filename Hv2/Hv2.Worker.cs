@@ -33,7 +33,7 @@ public partial class Hv2App
 		{
             if (!TryGetInput(out var Buffer))
             {
-				Thread.Yield();
+				Thread.Sleep(10);
 				continue;
             }
 
@@ -49,7 +49,7 @@ public partial class Hv2App
             while (InputParser.TryReadEvent(out var evt))
                 InputBuffer.Enqueue(evt);
 
-            Thread.Yield();
+			Thread.Sleep(10);
 		}
 	}
 }

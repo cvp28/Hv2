@@ -115,7 +115,7 @@ public partial class InputField : Widget
 		CursorVisible = false;
     }
 
-    public override void Draw(Renderer r)
+    public override void Draw(RendererBase r)
 	{
 		r.WriteAt(X, Y, Prompt);
 

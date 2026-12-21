@@ -91,7 +91,7 @@ public class ScrollableDataEntry(int X, int Y, int Height) : Widget
 	/// </summary>
 	public Action<string, DataEntryField> OnSelectionChange { get; set; }
 
-	public override void Draw(Renderer r)
+	public override void Draw(RendererBase r)
 	{
 		var vf = GetVisibleFields();
 

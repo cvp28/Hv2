@@ -37,7 +37,7 @@ public class PagedScrollableDataEntry(int X, int Y, int Height) : Widget
     /// </summary>
     public Action<string, DataEntryField> OnSelectionChange { get; set; }
 
-	public override void Draw(Renderer r)
+	public override void Draw(RendererBase r)
 	{
 		if (ShowPageHeader)
 			r.WriteAt(X + 1, Y, $"{CurrentPage.PageName} ← Shift+Tab {CurrentPageIndex + 1}/{Pages.Count} Tab →");

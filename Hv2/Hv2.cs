@@ -1,4 +1,5 @@
 ﻿using System.Diagnostics;
+using System.Collections.Frozen;
 using System.Collections.Concurrent;
 
 using Cosmo;
@@ -6,7 +7,6 @@ using Cosmo;
 namespace Hv2;
 
 using Input;
-using System.Collections.Frozen;
 using Widgets;
 
 public partial class Hv2App
@@ -14,7 +14,7 @@ public partial class Hv2App
 	public int Width => Renderer.Width;
 	public int Height => Renderer.Height;
 
-	public readonly Renderer Renderer;
+	public readonly RendererBase Renderer;
 	private readonly Dictionary<string, Layer> Layers = [];
 	private readonly Layer[] ActiveLayers = [];
 
@@ -43,7 +43,14 @@ public partial class Hv2App
     /// <summary>
     /// <para>Sleeps for the value specified in FrameLimiterMs after each mainloop iteration</para>
     /// </summary>
-	public bool FrameRateLimiterEnabled { get; set; }
+	public bool FrameRateLimiterEnabled {
+		get;
+		set
+		{
+			Renderer.FrameRateLimiterEnabled = value;
+			field = value;
+		}
+	}
 
 	public TimeSpan MainLoopElapsed { get; private set; }			// Measures MainLoop execution time
 	public TimeSpan FrameRateLimiterElapsed { get; private set; }    // Measures time spent sleeping (if FrameRateLimiter is enabled)
@@ -51,7 +58,7 @@ public partial class Hv2App
 	public delegate bool InputDelegate(out byte[] Buffer);
 	private readonly InputDelegate TryGetInput;
 
-	private Hv2App(int LayerCount, bool IsInteractive, int Width, int Height, InputDelegate InputDelegate, Renderer.OutputDelegate OutputDelegate)
+	private Hv2App(int LayerCount, bool IsInteractive, int Width, int Height, InputDelegate InputDelegate, RendererBase.OutputDelegate OutputDelegate, bool MultithreadedRenderingEnabled = true)
 	{
 		this.IsInteractive = IsInteractive;
 
@@ -65,12 +72,20 @@ public partial class Hv2App
 			TryGetInput = ReadFromStdin;
 
 			Console.CursorVisible = false;
-			Renderer = new(Console.WindowWidth, Console.WindowHeight);
+
+			if (MultithreadedRenderingEnabled)
+				Renderer = new MultiThreadedRenderer(Console.WindowWidth, Console.WindowHeight);
+			else
+				Renderer = new SingleThreadedRenderer(Console.WindowWidth, Console.WindowHeight);
 		}
 		else
 		{
 			TryGetInput = InputDelegate;
-			Renderer = new(Width, Height, OutputDelegate);
+
+			if (MultithreadedRenderingEnabled)
+				Renderer = new MultiThreadedRenderer(Width, Height, OutputDelegate);
+			else
+				Renderer = new SingleThreadedRenderer(Width, Height, OutputDelegate);
 		}
 
 		InputParser = new(16 * 1024 * 1024);
@@ -121,11 +136,11 @@ public partial class Hv2App
         //	}
 	}
 
-	public static Hv2App CreateInteractive(int LayerCount = 3)
-		=> new(LayerCount, true, Console.WindowWidth, Console.WindowHeight, null, null);
+	public static Hv2App CreateInteractive(int LayerCount = 3, bool Multithreaded = true)
+		=> new(LayerCount, true, Console.WindowWidth, Console.WindowHeight, null, null, Multithreaded);
 
-	public static Hv2App CreateHeadless(int Width, int Height, InputDelegate InputDelegate, Renderer.OutputDelegate OutputDelegate, int LayerCount = 3)
-		=> new(LayerCount, false, Width, Height, InputDelegate, OutputDelegate);
+	public static Hv2App CreateHeadless(int Width, int Height, InputDelegate InputDelegate, RendererBase.OutputDelegate OutputDelegate, int LayerCount = 3, bool Multithreaded = true)
+		=> new(LayerCount, false, Width, Height, InputDelegate, OutputDelegate, Multithreaded);
 
 	private const int StdinReadBufferSizeBytes = 4096;
 
@@ -177,7 +192,7 @@ public partial class Hv2App
 		}
 	}
 
-	public static (int X, int Y) GetCoordsFromOffsetEx(Renderer r, int X, int Y, int Offset)
+	public static (int X, int Y) GetCoordsFromOffsetEx(RendererBase r, int X, int Y, int Offset)
 	{
 		int NewX = (X + Offset) % r.Width;
 		int OffY = (X + Offset) / r.Width;
@@ -559,6 +574,10 @@ public partial class Hv2App
 			TerminalSession.Dispose();
 
 		Running = false;
+
+		if (Renderer is MultiThreadedRenderer mtr)
+			mtr.Join();
+
 		FPSIntervalTimer.Stop();
 		Hv2Worker.Join();
 	}
